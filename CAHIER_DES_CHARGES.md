@@ -70,6 +70,10 @@ Maquettes validées : icône A et panneau C. La mini-jauge posée sur la barre d
 | Dégonfler | `EmptyWorkingSet` : vide la mémoire de travail du processus | gain temporaire, l'appli se recharge quand on y revient. Absent sur Mac |
 | Fermer | fermeture propre (`CloseMainWindow` / `WM_CLOSE`, sur Mac l'ordre « Quitter ») : l'appli peut demander d'enregistrer | si elle ne répond pas au bout de 10 s, proposer « Forcer la fermeture » |
 
+Fermer (depuis la 0.5.4, retour de Cédric : « la plupart des applis ne se ferment pas ») :
+- La demande de fermeture va à **toutes** les fenêtres visibles de l'appli, et plus seulement à sa fenêtre « principale ». Elle va aussi au cadre `ApplicationFrameWindow` des applis du Microsoft Store (Paramètres, Calculatrice), que RamWatch ne trouvait pas.
+- Une appli encore vivante 3 s après la demande, mais **sans plus aucune fenêtre visible**, s'est cachée près de l'horloge (Telegram, Discord, Razer…). Elle n'affiche pas « Enregistrer ? », donc elle est fermée complètement. Une appli qui affiche une fenêtre n'est jamais forcée.
+
 Le forçage se fait à la main. En mode automatique, il est réservé aux lanceurs et assistants qui n'ont pas de fenêtre (Steam ou Razer réduits près de l'horloge), après la question ou le préavis habituels : ils ne contiennent pas de document, donc on ne risque pas de perdre un travail (décision du 2026-11-07).
 
 ## 5. Mode automatique
@@ -103,6 +107,16 @@ Sur Mac, les deux premiers crans n'existent pas : macOS ne permet ni de baisser 
 - Processus système, services, RamWatch lui-même.
 - La liste « jamais » de l'utilisateur.
 - Les lanceurs (Steam, Epic, etc.), mais seulement quand un jeu reconnu par son dossier d'installation tourne, car certains jeux s'arrêtent sans leur lanceur. Un simple plein écran (vidéo, navigateur) suspend les avis sans protéger les lanceurs.
+
+### 5.2 bis Candidats (depuis la 0.5.3)
+Retour de Cédric : le mode automatique l'assaillait de questions sur des services de 0,1 Go (Entra WAM, NVIDIA, Nahimic, OneDrive…). Une appli n'est donc proposée à la fermeture que si :
+- elle occupe au moins **500 Mo** (200 Mo pour dégonfler, 100 Mo pour baisser la priorité) ;
+- elle a une **fenêtre visible**, sauf un lanceur, qu'on peut forcer ;
+- ce n'est pas un **composant de Windows** (exe dans le dossier Windows).
+
+Après une question refusée, restée sans réponse ou annulée, RamWatch attend **5 minutes** avant d'en poser une autre. La priorité mémoire abaissée n'est notée au journal qu'une fois par appli et par session.
+
+Sur le poste de Cédric (mesure du 2026-11-07), les applis proposables passent de 66 à 2.
 
 ### 5.3 Score de sacrifice
 Chaque appli non protégée reçoit une note :

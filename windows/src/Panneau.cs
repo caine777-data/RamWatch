@@ -447,6 +447,18 @@ namespace RamWatch
                 ProposerAutorisation(etat.Groupe);
                 return true;
             }
+            // Vivante mais plus aucune fenêtre : l'appli s'est cachée près de l'horloge (Telegram,
+            // Discord, Razer…). Sans fenêtre, elle n'attend aucun enregistrement : on la ferme vraiment.
+            if ((maintenant - etat.Depuis).TotalSeconds >= Actions.DELAI_AVANT_CACHEE_S && !Actions.AUneFenetreVisible(etat.Groupe))
+            {
+                Actions.Forcer(etat.Groupe);
+                Journal.Ecrire("Fermé", etat.Groupe.Libelle, Format.Go(etat.Groupe.PriveeOctets)
+                    + " libérés, il se cachait près de l'horloge : fermeture complète");
+                Terminer(etat, Mode.Ferme, "Fermé complètement · " + Format.Go(etat.Groupe.PriveeOctets), DUREE_AVANT_RETRAIT_MS);
+                RelireMemoire();
+                ProposerAutorisation(etat.Groupe);
+                return true;
+            }
             if (restant > 0) return false;
 
             Terminer(etat, Mode.Resiste, "Ne se ferme pas : un enregistrement en attente ?", 0);

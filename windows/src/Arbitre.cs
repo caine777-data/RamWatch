@@ -49,6 +49,8 @@ namespace RamWatch
 
         private int _relevesCommitOrange, _relevesCommitRouge, _relevesCommitCritique, _relevesRamBasse;
         private DateTime _prochaineFermeture = DateTime.MinValue;
+        private DateTime _prochaineQuestion = DateTime.MinValue;
+        private readonly HashSet<string> _prioriteAnnoncee = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool _jeuEnCours;
         private Avis _avis;
 
@@ -167,6 +169,17 @@ namespace RamWatch
             return g.Inactivite.TotalMinutes >= Seuils.InactiviteMin;
         }
 
+        // Une appli qu'on peut proposer de fermer : assez grosse pour que ça change quelque chose,
+        // fermable poliment (une fenêtre), et pas un composant de Windows. Les lanceurs sans
+        // fenêtre restent candidats : le forçage leur est permis (décision du 2026-11-07).
+        private bool EstCandidatFermeture(GroupeProcessus g)
+        {
+            return g.Protection == null && EstInactif(g) && !EstOublie(g.Nom)
+                && g.PriveeOctets >= Seuils.TAILLE_MIN_FERMETURE_OCTETS
+                && (g.AUneFenetre || Protections.EstLanceur(g))
+                && !Protections.EstComposantWindows(g);
+        }
+
         private static double Score(GroupeProcessus g)
         {
             double go = g.PriveeOctets / (1024.0 * 1024 * 1024);
@@ -181,6 +194,7 @@ namespace RamWatch
             foreach (GroupeProcessus g in groupes)
             {
                 if (g.Protection != null || g.Inactivite.TotalMinutes < ACTIVITE_RECENTE_MIN) continue;
+                if (g.PriveeOctets < Seuils.TAILLE_MIN_PRIORITE_OCTETS || Protections.EstComposantWindows(g)) continue;
                 bool aChange = false;
                 foreach (int pid in g.Ids)
                 {
@@ -189,7 +203,9 @@ namespace RamWatch
                     _prioriteReduite[pid] = g.Nom;
                     aChange = true;
                 }
-                if (aChange) nouveaux.Add(g.Libelle);
+                // Une ligne par appli et par session : ses processus naissent et meurent sans cesse,
+                // et une ligne à chaque fois noyait les vraies actions dans le journal.
+                if (aChange && _prioriteAnnoncee.Add(g.Nom)) nouveaux.Add(g.Libelle);
             }
             if (nouveaux.Count > 0) Journal.Ecrire("Priorité", string.Join(", ", nouveaux), "priorité mémoire abaissée");
         }
@@ -216,7 +232,8 @@ namespace RamWatch
         private void Degonfler(List<GroupeProcessus> groupes)
         {
             IEnumerable<GroupeProcessus> cibles = groupes
-                .Where(g => g.Protection == null && EstInactif(g) && !RecemmentDegonfle(g.Nom))
+                .Where(g => g.Protection == null && EstInactif(g) && !RecemmentDegonfle(g.Nom)
+                    && g.PriveeOctets >= Seuils.TAILLE_MIN_DEGONFLAGE_OCTETS && !Protections.EstComposantWindows(g))
                 .OrderByDescending(g => g.PriveeOctets);
 
             foreach (GroupeProcessus g in cibles)
@@ -242,10 +259,7 @@ namespace RamWatch
         {
             if (_avis != null || DateTime.Now < _prochaineFermeture) return;
 
-            List<GroupeProcessus> candidats = groupes
-                .Where(g => g.Protection == null && EstInactif(g) && !EstOublie(g.Nom))
-                .OrderByDescending(Score)
-                .ToList();
+            List<GroupeProcessus> candidats = groupes.Where(EstCandidatFermeture).OrderByDescending(Score).ToList();
             if (candidats.Count == 0) return;
 
             GroupeProcessus autorise = candidats.FirstOrDefault(g => _reglages.EstSacrifiable(g.Nom));
@@ -269,8 +283,12 @@ namespace RamWatch
                 if (lanceur != null) { MontrerPreavis(lanceur, etat); return; }
             }
 
+            // Une question interrompt l'utilisateur : jamais deux de suite sans pause (§ 5.4).
+            if (DateTime.Now < _prochaineQuestion) return;
             MontrerQuestion(candidats[0], etat);
         }
+
+        private void PauseAvantQuestion() { _prochaineQuestion = DateTime.Now.AddMinutes(Seuils.PAUSE_ENTRE_QUESTIONS_MIN); }
 
         private void MontrerQuestion(GroupeProcessus g, EtatMemoire etat)
         {
@@ -290,10 +308,12 @@ namespace RamWatch
                         break;
                     case ReponseAvis.Jamais:
                         _reglages.AjouterJamais(g.Nom);
+                        PauseAvantQuestion();
                         Journal.Ecrire("Jamais", g.Libelle, "ajouté à la liste « jamais »");
                         break;
                     default:
                         Oublier(g.Nom);
+                        PauseAvantQuestion();
                         Journal.Ecrire("Sans réponse", g.Libelle, "rien n'est fermé, nouvelle demande dans " + OUBLI_MIN + " min au plus tôt");
                         break;
                 }
@@ -309,6 +329,7 @@ namespace RamWatch
                 _avis = null;
                 if (reponse == ReponseAvis.Delai) { Fermer(g, etat, "après préavis"); return; }
                 Oublier(g.Nom);
+                PauseAvantQuestion();
                 Journal.Ecrire("Annulé", g.Libelle, "fermeture annulée");
             };
             _avis.Afficher();
@@ -354,6 +375,17 @@ namespace RamWatch
                 if (Actions.CompterVivants(v.Groupe) == 0)
                 {
                     Journal.Ecrire("Fermé", v.Groupe.Libelle, Format.Go(v.Groupe.PriveeOctets) + " libérés");
+                    if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
+                    continue;
+                }
+                // Vivante mais sans fenêtre : elle s'est cachée près de l'horloge au lieu de quitter.
+                // L'utilisateur a déjà consenti à la fermer, et sans fenêtre elle n'attend aucun
+                // enregistrement : on la ferme complètement (retour de Cédric du 2026-11-07).
+                if (!Actions.AUneFenetreVisible(v.Groupe))
+                {
+                    Actions.Forcer(v.Groupe);
+                    Journal.Ecrire("Fermé", v.Groupe.Libelle, Format.Go(v.Groupe.PriveeOctets)
+                        + " libérés, il se cachait près de l'horloge : fermeture complète");
                     if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
                     continue;
                 }

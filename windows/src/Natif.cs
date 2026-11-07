@@ -103,6 +103,17 @@ namespace RamWatch
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetWindowText(IntPtr fenetre, System.Text.StringBuilder texte, int taille);
 
+        public const uint WM_CLOSE = 0x0010;
+
+        [DllImport("user32.dll")]
+        public static extern bool PostMessage(IntPtr fenetre, uint message, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        public static extern bool EnumChildWindows(IntPtr parent, RappelFenetre rappel, IntPtr parametre);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr fenetre, System.Text.StringBuilder classe, int taille);
+
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
         public static extern int SetWindowTheme(IntPtr fenetre, string theme, string idListe);
 

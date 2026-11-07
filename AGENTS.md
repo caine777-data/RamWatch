@@ -93,6 +93,12 @@ RamWatch/
   - Pourquoi les tests ne l'avaient pas vu : ils capturaient la fenêtre par réflexion, sans les exceptions de premier niveau. Le test `ouvrir-reglages.ps1` affiche désormais l'erreur interne.
   - Astuce de test PowerShell : une fonction qui renvoie une `List<>` la déplie, donc écrire `,$r`. Pour passer une liste à `Invoke`, écrire `(,$liste)`.
 
+- 2026-11-07 : versions 0.5.3 et 0.5.4, deux retours de Cédric.
+  - Le mode automatique posait des questions en rafale sur des petits services. Correctif : taille minimale, fenêtre requise, composants Windows exclus, pause de 5 min entre deux questions, priorité notée une fois par appli (cahier § 5.2 bis).
+  - Fermer laissait la plupart des applis ouvertes. Correctif : `WM_CLOSE` à toutes les fenêtres visibles (plus seulement `MainWindowHandle`), cadres des applis du Store, et fermeture complète d'une appli restée vivante sans fenêtre au bout de 3 s (`Actions.DELAI_AVANT_CACHEE_S`).
+  - Testé sur la Table des caractères, la Calculatrice et une appli qui se cache : 0 processus restant dans les trois cas.
+  - Ses listes « jamais » contiennent maintenant plusieurs services qui ne seraient plus proposés de toute façon (NVIDIA, Nahimic, OneDrive…). Ce sont ses choix, on les laisse.
+
 ## Points ouverts
 - Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.
 - Au démarrage de RamWatch, toutes les applis comptent comme actives : aucune action automatique pendant les 15 premières minutes.

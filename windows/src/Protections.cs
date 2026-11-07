@@ -75,10 +75,12 @@ namespace RamWatch
 
             string premierPlan = SuiviProcessus.NomPremierPlan();
             HashSet<int> pidsSonores = Audio.PidsQuiJouent();
-            HashSet<int> pidsNonEnregistres = PidsAvecDocumentNonEnregistre();
+            HashSet<int> pidsAvecFenetre, pidsNonEnregistres;
+            ParcourirFenetres(out pidsAvecFenetre, out pidsNonEnregistres);
 
             foreach (GroupeProcessus g in groupes)
             {
+                g.AUneFenetre = g.Ids.Any(pidsAvecFenetre.Contains);
                 if (EstUnJeu(g)) g.Protection = "jeu";
                 else if (string.Equals(g.Nom, premierPlan, StringComparison.OrdinalIgnoreCase))
                     g.Protection = pleinEcran ? "plein écran" : "au premier plan";
@@ -91,25 +93,35 @@ namespace RamWatch
             return jeuEnCours;
         }
 
-        // Processus dont une fenêtre visible signale un document modifié non enregistré.
-        private static HashSet<int> PidsAvecDocumentNonEnregistre()
+        // Un seul parcours des fenêtres visibles et titrées pour deux réponses : quels processus
+        // ont une fenêtre (fermable poliment), et lesquels signalent un document non enregistré.
+        private static void ParcourirFenetres(out HashSet<int> avecFenetre, out HashSet<int> nonEnregistres)
         {
-            HashSet<int> pids = new HashSet<int>();
+            HashSet<int> fenetres = new HashSet<int>();
+            HashSet<int> modifies = new HashSet<int>();
             StringBuilder tampon = new StringBuilder(512);
             Natif.RappelFenetre rappel = delegate(IntPtr fenetre, IntPtr parametre)
             {
                 if (!Natif.IsWindowVisible(fenetre)) return true;
                 tampon.Length = 0;
-                if (Natif.GetWindowText(fenetre, tampon, tampon.Capacity) == 0) return true;
-                if (!TitreSignaleNonEnregistre(tampon.ToString())) return true;
+                if (Natif.GetWindowText(fenetre, tampon, tampon.Capacity) == 0) return true; // fenêtres techniques sans titre
                 uint pid;
                 Natif.GetWindowThreadProcessId(fenetre, out pid);
-                pids.Add((int)pid);
+                fenetres.Add((int)pid);
+                if (TitreSignaleNonEnregistre(tampon.ToString())) modifies.Add((int)pid);
                 return true;
             };
             Natif.EnumWindows(rappel, IntPtr.Zero);
             GC.KeepAlive(rappel); // le rappel ne doit pas être collecté pendant l'énumération
-            return pids;
+            avecFenetre = fenetres;
+            nonEnregistres = modifies;
+        }
+
+        /// <summary>Exe livré avec Windows (dossier Windows) : composant du système, jamais candidat.</summary>
+        public static bool EstComposantWindows(GroupeProcessus g)
+        {
+            string dossierWindows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            return !string.IsNullOrEmpty(g.Chemin) && g.Chemin.StartsWith(dossierWindows + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
         // Conventions courantes : « *Sans titre – Bloc-notes », « ● fichier.py – VS Code »,

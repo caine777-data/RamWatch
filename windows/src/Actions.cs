@@ -15,11 +15,16 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Text;
 
 namespace RamWatch
 {
     internal static class Actions
     {
+        // Délai après la demande de fermeture au-delà duquel une appli encore vivante mais sans
+        // fenêtre est considérée comme cachée près de l'horloge (le temps que ses fenêtres se ferment).
+        public const int DELAI_AVANT_CACHEE_S = 3;
+
         /// <summary>Vide la mémoire de travail de chaque processus du groupe.
         /// Renvoie le nombre d'octets de RAM physique rendus.</summary>
         public static long Degonfler(GroupeProcessus groupe)
@@ -42,14 +47,66 @@ namespace RamWatch
             return Math.Max(0, avant - reste);
         }
 
-        /// <summary>Demande poliment la fermeture, comme un clic sur la croix : l'appli peut
-        /// proposer d'enregistrer. Renvoie le nombre de fenêtres sollicitées (0 = aucune fenêtre).</summary>
+        /// <summary>Demande poliment la fermeture, comme un clic sur la croix de CHAQUE fenêtre
+        /// de l'appli : elle peut proposer d'enregistrer. Renvoie le nombre de fenêtres
+        /// sollicitées (0 = aucune fenêtre).</summary>
+        /// <remarks>Avant la 0.5.4, seule la « fenêtre principale » de .NET était fermée : une appli
+        /// à plusieurs fenêtres restait ouverte, et une appli du Microsoft Store n'était jamais
+        /// trouvée, sa fenêtre appartenant au processus ApplicationFrameHost (retour de Cédric).</remarks>
         public static int DemanderFermeture(GroupeProcessus groupe)
         {
-            List<Process> processus = ProcessusDuGroupe(groupe, true);
-            int nbFenetres = processus.Count(p => p.MainWindowHandle != IntPtr.Zero && p.CloseMainWindow());
-            Liberer(processus);
-            return nbFenetres;
+            List<IntPtr> fenetres = FenetresDuGroupe(groupe);
+            foreach (IntPtr fenetre in fenetres) Natif.PostMessage(fenetre, Natif.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            return fenetres.Count;
+        }
+
+        /// <summary>Vrai si l'appli a encore une fenêtre visible. Une appli vivante SANS fenêtre
+        /// après une demande de fermeture s'est cachée près de l'horloge.</summary>
+        public static bool AUneFenetreVisible(GroupeProcessus groupe)
+        {
+            return FenetresDuGroupe(groupe).Count > 0;
+        }
+
+        // Fenêtres visibles et titrées de l'appli, en un seul parcours. Pour une appli du Store,
+        // la fenêtre visible est un cadre « ApplicationFrameWindow » d'ApplicationFrameHost ;
+        // on la reconnaît à la fenêtre enfant « Windows.UI.Core.CoreWindow » qui appartient à l'appli.
+        private static List<IntPtr> FenetresDuGroupe(GroupeProcessus groupe)
+        {
+            HashSet<int> pids = new HashSet<int>(groupe.Ids);
+            List<IntPtr> trouvees = new List<IntPtr>();
+            StringBuilder tampon = new StringBuilder(256);
+            Natif.RappelFenetre rappel = delegate(IntPtr fenetre, IntPtr parametre)
+            {
+                if (!Natif.IsWindowVisible(fenetre)) return true;
+                tampon.Length = 0;
+                if (Natif.GetWindowText(fenetre, tampon, tampon.Capacity) == 0) return true;
+                uint pid;
+                Natif.GetWindowThreadProcessId(fenetre, out pid);
+                if (pids.Contains((int)pid) || EstCadreDuStorePour(fenetre, pids)) trouvees.Add(fenetre);
+                return true;
+            };
+            Natif.EnumWindows(rappel, IntPtr.Zero);
+            GC.KeepAlive(rappel);
+            return trouvees;
+        }
+
+        private static bool EstCadreDuStorePour(IntPtr cadre, HashSet<int> pids)
+        {
+            StringBuilder classe = new StringBuilder(64);
+            Natif.GetClassName(cadre, classe, classe.Capacity);
+            if (classe.ToString() != "ApplicationFrameWindow") return false;
+
+            bool trouve = false;
+            Natif.RappelFenetre rappel = delegate(IntPtr enfant, IntPtr parametre)
+            {
+                uint pid;
+                Natif.GetWindowThreadProcessId(enfant, out pid);
+                if (pids.Contains((int)pid)) { trouve = true; return false; } // arrêt du parcours
+                return true;
+            };
+            Natif.EnumChildWindows(cadre, rappel, IntPtr.Zero);
+            GC.KeepAlive(rappel);
+            return trouve;
         }
 
         /// <summary>Nombre de processus du groupe encore vivants (appelé chaque seconde pendant une fermeture).</summary>

@@ -68,5 +68,15 @@ namespace RamWatch
         // fait agir sans attendre le seuil rouge, avant que le pic n'arrive.
         public const int ANTICIPATION_POINTS = 10;
         public const int ANTICIPATION_RELEVES = 7;
+
+        // Tailles minimales pour qu'une action vaille la peine (retour de Cédric du 2026-11-07 :
+        // le mode automatique proposait de fermer des services de 0,1 Go, sans effet sur la saturation).
+        public const long TAILLE_MIN_FERMETURE_OCTETS = 500L * 1024 * 1024;
+        public const long TAILLE_MIN_DEGONFLAGE_OCTETS = 200L * 1024 * 1024;
+        public const long TAILLE_MIN_PRIORITE_OCTETS = 100L * 1024 * 1024;
+
+        // Après une question refusée ou restée sans réponse, on attend avant d'en poser une autre :
+        // enchaîner les demandes toutes les 5 s rendait le mode automatique invivable.
+        public const int PAUSE_ENTRE_QUESTIONS_MIN = 5;
     }
 }

@@ -112,6 +112,7 @@ namespace RamWatch
         public DateTime DerniereActivite;
         public string Chemin;      // exe du premier processus du groupe, pour reconnaître un jeu
         public string Protection;  // raison de ne pas y toucher, ou null ; rempli par Protections.Analyser
+        public bool AUneFenetre;   // une fenêtre visible : seule une telle appli peut être fermée poliment ; idem
         public readonly List<int> Ids = new List<int>();
 
         public TimeSpan Inactivite { get { return DateTime.Now - DerniereActivite; } }
