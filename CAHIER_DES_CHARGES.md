@@ -165,12 +165,13 @@ Logo Icare & Dédale (clair ou sombre), nom, version, description, éditeur, sit
 
 ## 8. Ordre de réalisation
 
-1. Prototype Windows : icône dynamique, panneau, boutons Dégonfler et Fermer.
-2. Mode automatique Windows : échelle, protections, score, préavis, journal.
-3. Mode jeu, anticipation, fuite, apprentissage.
-4. Installeur Inno Setup avec démarrage automatique, icône, « À propos ».
+1. Prototype Windows : icône dynamique, panneau, boutons Dégonfler et Fermer. Fait (0.1.0).
+2. Mode automatique Windows : échelle, protections, score, préavis, journal. Fait (0.2.x).
+3. Mode jeu, anticipation, fuite, apprentissage. Fait (0.3.0).
+4. Installeur Inno Setup avec démarrage automatique, icône, « À propos ». Fait (0.4.x), puis refonte visuelle (0.5.x).
 5. Version Mac en Python.
-6. GitHub Actions pour les deux builds.
+6. GitHub Actions : Windows fait (release v0.5.2), Mac à ajouter avec l'étape 5.
+7. Gratuit + Pro (§ 11) : licence et essai dans l'appli, empaquetage MSIX pour le Microsoft Store, page du site, politique de confidentialité.
 
 Chaque étape est testée par Cédric avant la suivante.
 
@@ -182,9 +183,57 @@ Chaque étape est testée par Cédric avant la suivante.
 
 Relevés dans `outils/releves/`. Il sert de référence pour vérifier que RamWatch lit les mêmes valeurs.
 
-## 10. Références
+## 10. Références (conception)
 
 - Mem Reduct : nettoyage automatique au-delà de 90 %, sans arbitrage entre les applis.
 - Process Lasso : priorités par règles (ProBalance, SmartTrim), puissant mais austère.
 - Stats (Mac, libre) : affiche la pression mémoire et les gros processus, sans agir.
 - Microsoft Learn : `SHQueryUserNotificationState` / `QUERY_USER_NOTIFICATION_STATE`, `SetProcessInformation` (`ProcessMemoryPriority`, EcoQoS).
+
+## 11. Commercialisation : gratuit + Pro (décidé le 2026-11-07)
+
+### Positionnement
+Les outils de « nettoyage de RAM » sont gratuits (Mem Reduct, Stats sur Mac). La valeur de RamWatch est ailleurs : il arbitre entre les applis et protège ce qui compte. La cible : les joueurs et les créateurs qui font tourner de l'IA en local (cas réel de Cédric : un jeu à 19 Go, ComfyUI à 17 Go, 98 % de mémoire engagée).
+
+### Découpage
+| Gratuit | Pro (achat unique) |
+|---|---|
+| Pastille près de l'horloge, panneau, jauge | Mode automatique (dégonfler, fermer avec préavis) |
+| Dégonfler et Fermer à la main, Forcer | Mode jeu (fermer avant de jouer, relancer après) |
+| Alertes de couleur, cause en clair | Détection des fuites et redémarrage proposé |
+| Journal, réglages des seuils | Anticipation et apprentissage |
+
+- Prix proposé : 5 à 7 €, payé une fois. Pas d'abonnement : l'appli tourne en local et ne coûte rien en serveur. Prix exact à fixer par Cédric.
+- Essai complet du Pro pendant 14 jours à la première installation, pour que l'utilisateur le voie agir.
+- Découpage fixé dès la sortie : retirer plus tard une fonction gratuite provoque des avis négatifs.
+
+### Distribution
+- **Microsoft Store, canal principal.**
+  - Inscription gratuite pour les particuliers (depuis 2025), applis WinForms acceptées.
+  - Le Store signe l'appli empaquetée en MSIX : pas d'alerte SmartScreen.
+  - Empaquetage MSIX requis : soumettre l'installeur EXE demanderait de le signer soi-même.
+  - Paiement : pour une appli hors jeux, le Store autorise son propre système de paiement en gardant 100 %. Avec le paiement Microsoft, une commission d'environ 15 % est annoncée, chiffre à vérifier sur la page officielle.
+- **Site icareetdedale.fr** : page RamWatch, lien vers le Store, achat de la clé Pro par Lemon Squeezy.
+  - Lemon Squeezy est vendeur en titre : il gère la TVA européenne.
+  - Frais d'environ 5 % + 0,50 $.
+  - Son API de clés de licence (activation, désactivation) se branche sur l'appli.
+- **Téléchargement direct de l'installeur** (release GitHub) : réservé aux tests. Un exe non signé déclenche l'alerte « Windows a protégé votre ordinateur ». La signature Azure n'est pas ouverte aux particuliers en France (vérifié le 2026-11-07), et un certificat classique coûte plusieurs centaines d'euros par an.
+- **Mac** : d'abord une version gratuite. Le Mac App Store interdit de fermer d'autres applis, et la distribution directe demande le compte Apple à 99 $ par an.
+- **Visibilité gratuite** : winget, AlternativeTo, Reddit (r/Windows11, r/pcgaming, en mettant en avant le mode jeu).
+
+### Préalables avant toute vente
+- Micro-entreprise Icare & Dédale créée, et accord de la DRH pour le cumul d'activité. La version gratuite peut sortir avant.
+- Politique de confidentialité : RamWatch ne collecte rien et ne se connecte qu'à la vérification de la clé, ce qui est un argument.
+- Logiciel fermé : le dépôt reste privé.
+- Rien de public (Store, site, réseaux) sans le feu vert de Cédric.
+
+### Travaux techniques à prévoir
+1. Licence dans l'appli :
+   - état Gratuit, Essai ou Pro ;
+   - compte à rebours de l'essai ;
+   - saisie de la clé dans Réglages ;
+   - vérification par l'API Lemon Squeezy, avec mise en cache locale pour marcher hors ligne ;
+   - fonctions Pro grisées avec un lien « Passer à Pro ».
+2. Empaquetage MSIX : identité Store, icônes aux tailles demandées, lancement au démarrage par la tâche `StartupTask` du paquet au lieu de la clé `Run`.
+3. Page du site et politique de confidentialité, dans le dépôt IcareEtDedale.
+4. Workflow GitHub Actions qui produit aussi le paquet MSIX.

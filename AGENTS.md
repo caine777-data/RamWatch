@@ -103,4 +103,6 @@ RamWatch/
 - « À propos » provisoire (MessageBox) : à refaire sur le modèle de PodAdmin à l'étape 4.
 
 ## Prochaine étape
-Étape 5 du cahier § 8 : la version Mac en Python, dans `mac/`. Il faudra en tirer l'icône `.icns` à partir des mêmes SVG.
+Deux chantiers ouverts, dont Cédric choisit l'ordre :
+- Étape 5 : la version Mac en Python, dans `mac/`, avec l'icône `.icns` tirée des mêmes SVG.
+- Étape 7 : gratuit + Pro (cahier § 11, décidé le 2026-11-07). D'abord la licence dans l'appli (Gratuit, Essai de 14 jours, Pro, clé Lemon Squeezy), puis l'empaquetage MSIX pour le Microsoft Store. Prix exact à fixer par Cédric (proposé : 5 à 7 €, achat unique). Aucune vente avant la micro-entreprise et l'accord de la DRH.
