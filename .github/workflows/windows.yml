@@ -1,0 +1,60 @@
+# Construit RamWatch pour Windows : l'exe et l'installeur Inno Setup.
+#
+# - À chaque envoi sur main et à chaque pull request : construction, puis artefacts du run.
+# - Sur un tag vX.Y.Z : la même chose, puis une release GitHub avec l'installeur,
+#   après avoir vérifié que le tag correspond à la version du code (source unique :
+#   la constante VERSION de windows/src/Programme.cs).
+#
+# Les scripts sont ceux du poste de Cédric (construire.cmd, construire-installeur.ps1) :
+# un seul chemin de construction, testé des deux côtés.
+
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # nécessaire pour créer la release sur un tag
+
+jobs:
+  construire:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Inno Setup est souvent déjà présent sur l'image ; choco ne fait alors rien.
+      - name: Installer Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Construire l'exe et l'installeur
+        shell: powershell
+        run: .\windows\construire-installeur.ps1
+
+      - name: Vérifier que le tag correspond à la version du code
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        run: |
+          $version = (Select-String -Path windows\src\Programme.cs -Pattern 'VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "Le tag $env:GITHUB_REF_NAME ne correspond pas à la version du code ($version)."
+          }
+
+      - name: Déposer l'exe et l'installeur
+        uses: actions/upload-artifact@v4
+        with:
+          name: RamWatch-Windows
+          path: |
+            windows/build/RamWatch.exe
+            windows/build/RamWatch-Windows-Setup.exe
+          if-no-files-found: error
+
+      - name: Publier la release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME windows\build\RamWatch-Windows-Setup.exe --title "RamWatch $env:GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,12 @@
+# Fins de ligne Windows imposées : un .cmd en LF fait « manger » des caractères à cmd.exe
+# (voir la skill outillage-windows), et Inno Setup comme csc s'attendent au CRLF.
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+*.cs   text eol=crlf
+*.iss  text eol=crlf
+*.md   text eol=lf
+*.svg  text eol=lf
+*.yml  text eol=lf
+
+*.png  binary
+*.ico  binary

@@ -1,0 +1,190 @@
+# RamWatch : cahier des charges
+
+Version visée pour le premier prototype : 0.1.0
+Éditeur : Studio Icare & Dédale
+Validé avec Cédric le 2026-11-07.
+
+## 1. But
+
+Surveiller la mémoire, prévenir avant la saturation et, en mode automatique, libérer de la mémoire en fermant ce qui compte le moins, sans jamais toucher un jeu en cours ni un travail non enregistré.
+
+RamWatch ne prétend pas gérer la mémoire mieux que le système. Windows et macOS savent déjà compresser, paginer et récupérer le cache. Le vrai problème, ce sont les pics d'usage : un jeu ou un modèle d'IA qui prend 17 à 19 Go alors qu'une appli inactive en garde déjà 10. RamWatch arbitre entre les applis, ce que le système ne fait pas.
+
+### Constat de départ (mesure du 6 au 7/11/2026, PC de 32 Go)
+- Au repos, commit entre 57 et 60 % : situation saine.
+- Deux pics : TheGreatCircle à 19 Go (commit 91 %), puis python, probablement ComfyUI avec Flux, à 17 Go (commit 98 %, 8 300 pages/s lues sur le disque).
+- Claude occupe 10 Go en permanence, sans fuite (+240 Mo en 10 h).
+- Outil de mesure : `outils/mesure-ram.ps1` (voir § 9).
+
+## 2. Deux applis, une seule identité
+
+| | Windows | Mac |
+|---|---|---|
+| Langage | C# 5, WinForms, compilé avec le `csc.exe` de .NET Framework 4 (présent sur tout Windows, aucun SDK requis) | Python, psutil, pystray, CustomTkinter |
+| Dossier | `windows/` | `mac/` |
+| Indicateur principal | commit en % de la limite | pression mémoire (normale, élevée, critique) et swap |
+| Livraison | `RamWatch-Windows-Setup.exe` (Inno Setup) | `RamWatch-macOS.dmg` (PyInstaller) |
+| Démarrage automatique | clé `HKCU\...\Run` (pas de droits administrateur) | LaunchAgent dans `~/Library/LaunchAgents` |
+
+Les deux applis partagent le dépôt (GitHub privé `caine777-data`), l'icône, les textes, les seuils et ce cahier des charges. Builds par GitHub Actions, sur le modèle de PodAdmin.
+
+Pourquoi C# sous Windows : environ 15 Mo de mémoire, contre 50 à 80 Mo pour Python. Pour un outil qui surveille la mémoire, la sobriété fait partie du produit.
+
+## 3. Interface
+
+### Au repos : icône près de l'horloge
+- Une pastille pleine, de la couleur du niveau d'alerte, avec le pourcentage de mémoire engagée (commit) en blanc. Le chiffre ne montre que le commit, pour garder un seul sens.
+- Choix du 2026-11-07 (variante B, planche `maquettes/icone-16px.png`) : à 100 % d'affichage, Windows réduit l'icône à 16 px. L'anneau d'origine ne laissait que 7 px aux chiffres, illisibles.
+- La couleur prend le pire des deux signaux (décision du 2026-11-07) :
+  - commit : vert sous 70 %, orange de 70 à 85 %, rouge au-delà ;
+  - RAM disponible : orange sous 15 %, rouge sous 10 %.
+  Un PC qui rame faute de RAM ne doit pas afficher un anneau vert.
+- Infobulle : « Mémoire engagée 60 %, 12 Go disponibles ».
+- Windows : `NotifyIcon` dont l'icône est redessinée à chaque relevé. Mac : icône de la barre de menus.
+
+### Au clic : panneau compact (refonte 0.5.0, validée le 2026-11-07)
+- En-tête : jauge en anneau animée (pourcentage de mémoire engagée), cause courte (« Tout va bien », « Le PC ralentit », « Risque de plantage »), et deux pastilles : RAM libre, RAM installée.
+- Trois plus grosses applis : vraie icône de l'exe, nom, barre de taille, mémoire et inactivité. À droite, deux boutons-icônes avec infobulle : Dégonfler (deux flèches vers le centre) et Fermer (croix).
+- Chaque clic a un retour immédiat sur la ligne :
+  - Dégonfler : sablier, puis badge vert « −X Go de RAM rendus » pendant 3 s ;
+  - Fermer : compte à rebours de 10 s, puis badge « Fermé », et la ligne s'efface ;
+  - appli qui résiste : bouton « Forcer ».
+- Pied : interrupteur du mode automatique, journal intégré (7 dernières actions, plus « Ouvrir le journal complet »), réglages.
+- Les actions longues tournent en arrière-plan : le panneau ne fige jamais.
+
+Version d'origine (0.1.0 à 0.4.1), remplacée :
+- Mémoire engagée en grand, avec sa barre de couleur.
+- Si l'anneau n'est pas vert, une ligne donne la cause : « RAM presque pleine : le PC ralentit » ou « Mémoire engagée élevée : risque de plantage ».
+- Disponible, et la part de cache récupérable.
+- Les trois plus gros processus, regroupés par nom, avec leur mémoire privée et leur temps d'inactivité.
+- Boutons par processus : **Dégonfler** (Windows seulement) et **Fermer**.
+- Accès à l'historique de la journée, au journal des actions, aux réglages et à « À propos » (même modèle que PodAdmin).
+- Thème clair et sombre selon le système.
+
+Maquettes validées : icône A et panneau C. La mini-jauge posée sur la barre des tâches (B) a été écartée parce qu'elle est trop fragile.
+
+## 4. Les boutons
+
+| Bouton | Effet | Limite |
+|---|---|---|
+| Dégonfler | `EmptyWorkingSet` : vide la mémoire de travail du processus | gain temporaire, l'appli se recharge quand on y revient. Absent sur Mac |
+| Fermer | fermeture propre (`CloseMainWindow` / `WM_CLOSE`, sur Mac l'ordre « Quitter ») : l'appli peut demander d'enregistrer | si elle ne répond pas au bout de 10 s, proposer « Forcer la fermeture » |
+
+Le forçage se fait à la main. En mode automatique, il est réservé aux lanceurs et assistants qui n'ont pas de fenêtre (Steam ou Razer réduits près de l'horloge), après la question ou le préavis habituels : ils ne contiennent pas de document, donc on ne risque pas de perdre un travail (décision du 2026-11-07).
+
+## 5. Mode automatique
+
+### 5.1 Deux problèmes, deux déclencheurs
+Les deux chiffres ne mesurent pas la même chose (constat du prototype, 2026-11-07) :
+- **RAM disponible basse** : le PC rame, parce que Windows lit et écrit sur le disque. Dégonfler aide : les pages des applis inactives partent sur le disque et la place revient à l'appli active.
+- **Commit élevé** : risque de plantage (« mémoire insuffisante »). Dégonfler n'y change rien, puisque les pages passent de la RAM au fichier d'échange sans quitter le total. Seule la fermeture fait baisser le commit.
+
+| Signal (deux relevés de suite) | Action | Plateforme |
+|---|---|---|
+| commit ≥ 70 % | baisser la priorité mémoire des applis en arrière-plan (`SetProcessInformation`, `MEMORY_PRIORITY_LOW`) | Windows |
+| RAM disponible < 10 % | dégonfler les applis inactives depuis au moins 15 min, de la plus grosse à la plus petite, jusqu'à repasser au-dessus de 15 % | Windows |
+| commit ≥ 85 % | fermer proprement l'appli la plus sacrifiable (§ 5.3), après préavis (§ 5.4), puis remesurer | les deux |
+| commit ≥ 95 % sans réponse | fermer le lanceur ou l'assistant le plus inactif (Steam, Epic, Razer, programme de mise à jour) | les deux |
+
+Si les deux problèmes se produisent en même temps, on dégonfle d'abord (c'est immédiat), puis on ferme.
+Les deux relevés consécutifs servent à ignorer les pics d'une seconde. Le relevé se fait toutes les 5 s.
+
+Sur Mac, les deux premiers crans n'existent pas : macOS ne permet ni de baisser la priorité mémoire d'une autre appli ni de vider sa mémoire. Le seuil devient « pression élevée » (≈ 85 %) puis « pression critique » (≈ 95 %).
+
+### 5.2 Protections absolues (jamais fermé, jamais dégonflé)
+- **Jeu en cours**, si l'un de ces indices est présent :
+  - `SHQueryUserNotificationState` renvoie `QUNS_RUNNING_D3D_FULL_SCREEN` ou `QUNS_BUSY` pour l'appli au premier plan ;
+  - l'exe se trouve dans un dossier de jeux : `steamapps\common`, Epic Games, GOG Galaxy, `XboxGames` ou `WindowsApps` avec un `MicrosoftGame.config` ;
+  - forte utilisation de la carte graphique par ce processus (compteurs « GPU Engine ») ;
+  - sur Mac : l'appli est au premier plan en plein écran, ou elle se trouve sous `steamapps`.
+- **Appli au premier plan**, quelle qu'elle soit.
+- **Appli qui joue du son** (musique, vidéo, appel Teams ou Discord) : sessions audio actives.
+- **Document non enregistré** : une `*` ou un « • » dans le titre de la fenêtre.
+- Processus système, services, RamWatch lui-même.
+- La liste « jamais » de l'utilisateur.
+- Les lanceurs (Steam, Epic, etc.), mais seulement quand un jeu reconnu par son dossier d'installation tourne, car certains jeux s'arrêtent sans leur lanceur. Un simple plein écran (vidéo, navigateur) suspend les avis sans protéger les lanceurs.
+
+### 5.3 Score de sacrifice
+Chaque appli non protégée reçoit une note :
+
+    score = mémoire privée (Go) × minutes d'inactivité × bonus de catégorie
+
+Bonus de catégorie : ×3 pour un lanceur ou un assistant connu, ×1 pour une appli ordinaire. La note la plus haute est fermée en premier. On ferme une seule appli à la fois, puis on remesure.
+
+« Inactif » veut dire : pas au premier plan, et processeur sous 1 % sur la période.
+
+### 5.4 Préavis et consentement
+1. **Première fois pour une appli** : notification avec trois boutons, « Fermer », « Toujours autoriser pour X » et « Jamais X ». La réponse range l'appli dans la liste « sacrifiable » ou dans la liste « jamais ».
+2. **Appli déjà autorisée** : préavis de 10 s, « Fermeture de X dans 10 s », avec un bouton Annuler.
+3. **Pendant un jeu**, les notifications sont bloquées par le système. Les applis autorisées sont alors fermées sans préavis, et un résumé s'affiche à la sortie du jeu.
+4. **Sans réponse à une première demande** : rien n'est fermé, on reste au dégonflage, sauf au-delà de 95 % (voir § 5.1).
+
+### 5.5 Mode jeu
+- Il démarre quand un jeu est reconnu par son dossier d'installation (§ 5.2). Un simple plein écran ne suffit pas.
+- Il ferme d'avance les applis de la liste « avant de jouer ». L'utilisateur la coche dans le clic droit sur l'icône, menu « Fermer avant de jouer ». La liste vaut consentement : le mode jeu marche même si le mode automatique est coupé.
+- Il ne ferme jamais un lanceur ni une appli protégée (son, document non enregistré), et ne force jamais.
+- À la sortie du jeu, il relance les applis qu'il a fermées, sauf celles déjà rouvertes.
+- Limite : si RamWatch est quitté pendant la partie, il ne relance rien.
+
+### 5.6 Fonctions complémentaires
+- **Anticipation** : si le commit monte de plus de 10 points en 30 s, RamWatch passe au cran suivant sans attendre le seuil.
+- **Fuite** : un processus qui grossit de plus de 300 Mo sur 2 h, en montant à au moins 70 % des relevés (un relevé toutes les 5 min), donne lieu à un avis « Redémarrer » ou « Ignorer ». Même règle que `mesure-ram.ps1`. Le redémarrage ferme poliment, vérifie au bout de 10 s, puis relance. Une fuite ignorée n'est reproposée que 24 h plus tard. Cette surveillance marche même mode automatique coupé, puisqu'elle ne fait que proposer. Aucun avis en plein écran.
+- **Apprentissage** : une appli fermée trois fois à la main depuis le panneau est proposée pour la liste « sacrifiable » (« Autoriser » ou « Non merci »). Un refus est définitif.
+- **Journal** : chaque action est notée avec l'heure, l'appli, la mémoire libérée et la raison. Il est consultable dans le panneau et conservé 30 jours.
+
+## 6. Réglages
+
+- Mode automatique : activé ou désactivé (désactivé à la première installation).
+- Seuils (70, 85, 95 %) et durée d'inactivité (15 min).
+- Listes : « jamais », « sacrifiable », « avant de jouer ».
+- Lancer au démarrage (coché par défaut dans l'installeur).
+- Stockage : `%APPDATA%\RamWatch\reglages.json` sous Windows, `~/Library/Application Support/RamWatch/` sous Mac.
+
+### Fenêtre Réglages (maquette validée le 2026-11-07)
+- Général : lancement au démarrage (clé `Run` de HKCU), mode automatique.
+- Seuils en trois colonnes (orange, rouge, critique) : mémoire engagée, RAM disponible, inactivité, plus « Rétablir les valeurs conseillées ». L'ordre orange, rouge, critique est toujours corrigé automatiquement.
+- Listes « jamais », « fermer sans demander » et « avant de jouer » en puces (✕ pour retirer, « + Ajouter » propose les applis ouvertes).
+- Chaque changement s'enregistre aussitôt.
+
+### À propos (même structure que PodAdmin)
+Logo Icare & Dédale (clair ou sombre), nom, version, description, éditeur, site icareetdedale.fr, courriel icareetdedale.studio@gmail.com, « © 2026 Icare & Dédale, tous droits réservés ».
+
+### Installation
+- Installeur Inno Setup, sans droits administrateur, dans `%LOCALAPPDATA%\Programs\RamWatch`.
+- Case « Lancer RamWatch à l'ouverture de session » cochée par défaut.
+- L'installeur demande de fermer RamWatch avant une mise à jour. Le désinstalleur l'arrête et retire la clé de démarrage, mais garde les réglages et le journal.
+- Au premier lancement, RamWatch sort son icône du menu « ^ » (`IsPromoted`), une seule fois par emplacement d'exe.
+
+## 7. Icône
+
+**Le hibou veilleur** (choisi le 2026-11-07) : « Watch », c'est veiller. Corps de barrette verte, deux pattes à serres dorées, un œil en jauge orange, sur fond bleu nuit (couleurs du studio). Une version simplifiée sans pattes ni jauge sert de 16 à 24 px.
+- Sources : `windows/assets/ramwatch.svg` et `ramwatch-petit.svg`.
+- `generer-icone.ps1` en tire `ramwatch.ico` (16 à 256 px) et `ramwatch-256.png`.
+- Le `.icns` du Mac viendra à l'étape 5, à partir des mêmes SVG.
+- L'icône de la zone de notification reste la pastille chiffrée (§ 3).
+
+## 8. Ordre de réalisation
+
+1. Prototype Windows : icône dynamique, panneau, boutons Dégonfler et Fermer.
+2. Mode automatique Windows : échelle, protections, score, préavis, journal.
+3. Mode jeu, anticipation, fuite, apprentissage.
+4. Installeur Inno Setup avec démarrage automatique, icône, « À propos ».
+5. Version Mac en Python.
+6. GitHub Actions pour les deux builds.
+
+Chaque étape est testée par Cédric avant la suivante.
+
+## 9. Outil de mesure
+
+`outils/mesure-ram.ps1` (Windows PowerShell 5.1) :
+- mesure : `powershell.exe -ExecutionPolicy Bypass -File outils\mesure-ram.ps1` ;
+- rapport : ajouter `-Rapport`.
+
+Relevés dans `outils/releves/`. Il sert de référence pour vérifier que RamWatch lit les mêmes valeurs.
+
+## 10. Références
+
+- Mem Reduct : nettoyage automatique au-delà de 90 %, sans arbitrage entre les applis.
+- Process Lasso : priorités par règles (ProBalance, SmartTrim), puissant mais austère.
+- Stats (Mac, libre) : affiche la pression mémoire et les gros processus, sans agir.
+- Microsoft Learn : `SHQueryUserNotificationState` / `QUERY_USER_NOTIFICATION_STATE`, `SetProcessInformation` (`ProcessMemoryPriority`, EcoQoS).

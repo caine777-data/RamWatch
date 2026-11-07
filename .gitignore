@@ -1,0 +1,12 @@
+# Fichiers compilés : refaits par construire.cmd et par GitHub Actions.
+windows/build/
+
+# Relevés de mesure : ils listent les applis du poste de Cédric, données personnelles.
+outils/releves/
+
+# Fichiers temporaires de Windows et des éditeurs.
+Thumbs.db
+desktop.ini
+*.tmp
+.vs/
+.vscode/

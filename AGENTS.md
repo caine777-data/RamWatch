@@ -1,0 +1,100 @@
+# AGENTS.md : RamWatch
+
+Fiche de reprise pour tout agent (Claude, Gemini, Antigravity) qui reprend le projet.
+La référence fonctionnelle est `CAHIER_DES_CHARGES.md` : la lire avant de coder.
+
+## Rôles
+- Claude (Opus) : architecte, conception, relecture. Toute décision de visuel ou d'ergonomie est soumise à Cédric avant d'être appliquée.
+- Exécutants (Sonnet, Gemini) : tâches vérifiables décrites ici, sans changer les choix du cahier des charges.
+
+## Structure
+```
+RamWatch/
+  CAHIER_DES_CHARGES.md   spécification validée le 2026-11-07
+  AGENTS.md               cette fiche
+  outils/mesure-ram.ps1   mesure sur une journée + rapport (PowerShell 5.1)
+  outils/releves/         relevés CSV du 6 au 7/11/2026
+  windows/                appli C# (à créer)
+  mac/                    appli Python (à créer)
+```
+
+## Règles techniques
+- Windows : C# 5 seulement (`csc.exe` de .NET Framework 4, `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). Pas de `$"..."`, de `?.` ni de `=>` sur les membres. Les fichiers `.cs` en UTF-8 avec BOM. Appeler `SetProcessDPIAware` au démarrage.
+- Les scripts `.ps1` livrés visent Windows PowerShell 5.1 et sont en UTF-8 avec BOM.
+- Mac : Python, toujours `python -m pip install`.
+- Commentaires en français, qui expliquent le pourquoi.
+- Le mode automatique ne tue jamais un processus de force et ne touche jamais une appli protégée (cahier § 5.2).
+- Numéro de version dans une constante, affiché dans « À propos ». Correctif : dernier chiffre. Fonctionnalité : chiffre du milieu.
+- Rien de public (dépôt public, Store) sans le feu vert de Cédric.
+
+## Windows : compiler et lancer
+- `windows\construire.cmd` produit `windows\build\RamWatch.exe` (aucune dépendance).
+- `RamWatch.exe --panneau` ouvre le panneau dès le lancement (sert aux captures de vérification).
+- Sources :
+  - `Programme.cs` : point d'entrée, icône, minuterie, menu ;
+  - `Memoire.cs` : relevés, niveaux et cause ;
+  - `Seuils.cs` : tous les seuils ;
+  - `Actions.cs` : Dégonfler, Fermer, Forcer, priorité mémoire ;
+  - `Arbitre.cs` : mode automatique ;
+  - `Protections.cs` et `Audio.cs` : jeu, son, document non enregistré ;
+  - `Avis.cs` : question et préavis ;
+  - `ModeJeu.cs` : fermer avant de jouer, relancer après ;
+  - `DetecteurFuites.cs` : croissance sur 2 h ;
+  - `Panneau.cs`, `FenetreVolante.cs` (base commune du dessin), `Reglages.cs`, `Journal.cs`, `Format.cs`, `IconeAnneau.cs` (pastille), `Theme.cs`, `Natif.cs`.
+- Données : `%APPDATA%\RamWatch\reglages.json` et `journal.txt`.
+- Vérification sans clic : charger l'exe par réflexion depuis PowerShell 5.1 lancé en `-STA` (types internes, `BindingFlags NonPublic`). On peut fabriquer un `EtatMemoire` simulé (champs publics) et appeler `Arbitre.Evaluer` deux fois. Pour capturer un panneau non affiché, appeler `OnPaint` sur un `Bitmap`. Un avis affiché se capture avec `PrintWindow`. L'appli de test ne doit pas être au premier plan, sinon elle est protégée. Utiliser la Table des caractères (`charmap`), jamais le Bloc-notes, qui s'ouvre en onglet dans la fenêtre de l'utilisateur.
+
+## État
+- 2026-11-07 : mesure faite, conception validée.
+- 2026-11-07 : prototype Windows 0.1.0 (étape 1 du cahier) compilé et testé. Icône anneau dynamique, panneau sombre et clair, trois plus gros processus avec leur inactivité, Dégonfler (testé sur Edge : 1,6 Go rendus), Fermer avec forçage après 10 s (testé sur la Table des caractères). RamWatch occupe 30 Mo privés.
+
+- 2026-11-07 : version 0.2.0 (étape 2 du cahier) testée.
+  - Fait : couleur selon le pire des deux signaux et ligne de cause, mode automatique (priorité mémoire, dégonflage sur RAM basse, fermeture sur commit haut), protections (premier plan, plein écran, dossiers de jeux, son, titre non enregistré, liste « jamais », lanceurs pendant une partie), question à la première fois, préavis de 10 s, journal, interrupteur dans le panneau et dans le menu.
+  - Testé avec un commit simulé à 90 % : question puis fermeture, préavis puis fermeture, journal correct.
+- 2026-11-07 : version 0.2.1.
+  - En automatique, un lanceur sans fenêtre est forcé après le préavis (décision de Cédric), testé sur un faux lanceur.
+  - Un plein écran quelconque suspend les avis, mais seul un jeu reconnu protège les lanceurs (Claude en plein écran déclenchait à tort la protection).
+- 2026-11-07 : version 0.3.0 (étape 3 du cahier) testée.
+  - Icône en pastille pleine (variante B choisie par Cédric : l'anneau était illisible à 16 px).
+  - Mode jeu (`ModeJeu.cs`, sous-menu « Fermer avant de jouer ») : testé avec un faux jeu Steam, fermeture puis relance.
+  - Fuites (`DetecteurFuites.cs` et avis Redémarrer ou Ignorer dans `Arbitre`) : testé avec 25 paliers simulés.
+  - Anticipation (+10 points en 30 s) : testée de 62 à 73 %.
+  - Apprentissage (proposition après 3 fermetures à la main, dans `Panneau`) : écrit mais pas testé, car le test écrirait dans les vrais réglages.
+  - `Arbitre.Surveiller` est l'entrée appelée à chaque relevé. `Evaluer` reste accessible pour les tests.
+- 2026-11-07 : version 0.4.0 (étape 4, sauf l'icône d'appli).
+  - Fait : fenêtre Réglages (`FenetreReglages.cs`), seuils réglables (`ValeursSeuils` dans `reglages.json`, lus par `Seuils`), « À propos » (`FenetreAPropos.cs`, logo du studio embarqué depuis `assets/`), lancement au démarrage et épinglage de l'icône (`Demarrage.cs`, vérifié : `IsPromoted=1`).
+  - Installeur : `installeur/RamWatch.iss`, construit par `construire-installeur.cmd` (qui appelle `.ps1`). Il se compile (`build/RamWatch-Windows-Setup.exe`, 2 Mo), mais n'a pas été exécuté : Cédric veut la construction officielle dans GitHub Actions (étape 6). Inno Setup 6.7.3 est installé pour l'utilisateur (`%LOCALAPPDATA%\Programs\Inno Setup 6`).
+  - Pièges : cet environnement interdit de lancer un `.cmd` du dossier courant sans son chemin complet (`NoDefaultCurrentDirectoryInExePath`). Un `&` dans un `Label` WinForms disparaît sans `UseMnemonic = false`. Arrêter RamWatch (`Kill` puis `WaitForExit`) avant de compiler, sinon l'exe est verrouillé.
+  - Logo PNG du studio rendu depuis `IcareEtDedale\logo\logo-horizontal-*.svg` par Edge sans fenêtre (`--headless=new --screenshot`).
+- 2026-11-07 : version 0.4.1. L'étape 4 est terminée.
+  - Icône d'appli : le hibou veilleur, choisi par Cédric. Il a d'abord quatre broches pour pattes ; Cédric l'a repris (« le hibou a 4 pattes ? »), il a maintenant deux pattes à trois serres.
+  - Fichiers : `assets/ramwatch.svg` et `ramwatch-petit.svg` (16 à 24 px), `assets/generer-icone.ps1` qui fabrique `ramwatch.ico` et `ramwatch-256.png`.
+  - Branchée dans l'exe (`/win32icon`), les fenêtres Réglages et À propos, et l'installeur.
+- 2026-11-07 : version 0.5.0.
+  - Retour de Cédric : les boutons ne réagissaient pas, ou pas tout de suite. Il a aussi demandé un design « plus sexy, agréable ».
+  - Panneau réécrit d'après une maquette validée. Les boutons-icônes et les infobulles viennent de `FenetreVolante`, les icônes de Segoe Fluent Icons (`Glyphes`). Chaque ligne a un état (`EtatLigne`), l'animation tourne à 30 images/s, le dégonflage se fait dans un `ThreadPool` puis revient par `BeginInvoke`.
+  - Gros piège trouvé : `Process.Refresh()` et `GetProcessById` reparcourent tout le système à chaque appel. Dégonfler Edge (27 processus) prenait 14 à 20 s ; il prend 0,9 s avec un seul `GetProcessesByName` par action (`Actions.cs`).
+  - Bouton principal désormais vert (accent RamWatch), dans le panneau comme dans les avis.
+- 2026-11-07 : version 0.5.1, fenêtre Réglages harmonisée à la demande de Cédric.
+  - Contrôles maison dans `Controles.cs` : `Interrupteur` (avec description), `PasAPas` (« − valeur + », clic maintenu, molette, flèches), `Puce` (✕ pour retirer, « + Ajouter » au contour vert) et `Carte` (section à coins arrondis). Tous prennent le focus et se pilotent au clavier.
+  - Fenêtre ajustée à la hauteur de son contenu (90 % de l'écran au plus), barre de défilement sombre (`SetWindowTheme` « DarkMode_Explorer »).
+  - Liens de l'« À propos » en vert.
+  - Le thème clair n'a pas été capturé : seul le sombre est actif sur le poste.
+- 2026-11-07 : version 0.5.2, correctif d'un plantage à l'ouverture des Réglages en mode sombre (diagnostic transmis par Cédric).
+  - Cause : `CreateGraphics()` dans le constructeur crée la fenêtre tout de suite, donc `OnHandleCreated` s'exécute avant que `_contenu` existe.
+  - Correctif : la barre de défilement sombre est réglée dans le constructeur, juste après `Controls.Add(_contenu)`. Vérifié : la fenêtre s'ouvre en mode sombre.
+  - Règle : dans une fenêtre qui appelle `CreateGraphics()` dans son constructeur, `OnHandleCreated` ne doit lire aucun champ créé plus loin.
+  - Pourquoi les tests ne l'avaient pas vu : ils capturaient la fenêtre par réflexion, sans les exceptions de premier niveau. Le test `ouvrir-reglages.ps1` affiche désormais l'erreur interne.
+  - Astuce de test PowerShell : une fonction qui renvoie une `List<>` la déplie, donc écrire `,$r`. Pour passer une liste à `Invoke`, écrire `(,$liste)`.
+
+## Points ouverts
+- Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.
+- Au démarrage de RamWatch, toutes les applis comptent comme actives : aucune action automatique pendant les 15 premières minutes.
+- La charge de la carte graphique n'est pas lue (compteurs aux noms traduits) : un jeu installé hors des dossiers connus n'est reconnu qu'au premier plan.
+- Les listes « jamais » et « sacrifiable » ne se modifient qu'à travers les avis : une fenêtre de réglages viendra à l'étape 4.
+- Windows 11 range les nouvelles icônes dans le menu « ^ ». L'installeur (étape 4) devra proposer de l'épingler (`HKCU\Control Panel\NotifyIconSettings\<id>\IsPromoted = 1`).
+- Les applis à onglets (Bloc-notes de Windows 11) : Fermer ferme l'onglet ou la fenêtre active, pas toute l'appli.
+- « À propos » provisoire (MessageBox) : à refaire sur le modèle de PodAdmin à l'étape 4.
+
+## Prochaine étape
+Étape 5 du cahier § 8 : la version Mac en Python, dans `mac/`. Il faudra en tirer l'icône `.icns` à partir des mêmes SVG.

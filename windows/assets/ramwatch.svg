@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- RamWatch : le hibou veilleur (choisi par Cédric le 2026-11-07).
+       Corps de barrette verte, deux pattes dorées, un œil en jauge.
+       Fond bleu nuit et or : couleurs du studio Icare & Dédale.
+       Version des grandes tailles (32 px et plus) ; ramwatch-petit.svg sert en dessous. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#141B2D"/>
+  <path d="M34 34 L44 50 L84 50 L94 34 L94 92 Q94 104 82 104 L46 104 Q34 104 34 92 Z" fill="#1D9E75"/>
+  <circle cx="50" cy="64" r="15" fill="#fff"/>
+  <circle cx="78" cy="64" r="15" fill="#fff"/>
+  <circle cx="50" cy="64" r="7" fill="#141B2D"/>
+  <circle cx="78" cy="64" r="11" fill="none" stroke="#EF9F27" stroke-width="4" stroke-dasharray="48 70" transform="rotate(-90 78 64)"/>
+  <circle cx="78" cy="64" r="5" fill="#141B2D"/>
+  <path d="M60 76 L64 84 L68 76 Z" fill="#EF9F27"/>
+  <!-- Deux pattes à trois doigts (serres), dorées comme des broches de barrette.
+       Quatre broches alignées se lisaient comme quatre pattes (remarque de Cédric). -->
+  <g fill="#E8C468">
+    <rect x="45" y="103" width="10" height="5" rx="2"/>
+    <rect x="44" y="106" width="3" height="9" rx="1.5"/>
+    <rect x="48.5" y="106" width="3" height="10" rx="1.5"/>
+    <rect x="53" y="106" width="3" height="9" rx="1.5"/>
+    <rect x="73" y="103" width="10" height="5" rx="2"/>
+    <rect x="72" y="106" width="3" height="9" rx="1.5"/>
+    <rect x="76.5" y="106" width="3" height="10" rx="1.5"/>
+    <rect x="81" y="106" width="3" height="9" rx="1.5"/>
+  </g>
+</svg>

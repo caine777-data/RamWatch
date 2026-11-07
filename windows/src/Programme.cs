@@ -1,0 +1,241 @@
+﻿// Point d'entrée de RamWatch pour Windows.
+//
+// L'appli n'a pas de fenêtre principale : elle vit dans la zone de notification.
+// Une minuterie relit la mémoire toutes les 5 s et redessine l'icône. Les processus
+// sont relevés toutes les 30 s seulement, car les parcourir coûte plus cher qu'un
+// simple appel système, sauf quand le panneau est ouvert ou que la mémoire est
+// tendue en mode automatique : là, on veut des données fraîches pour décider.
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace RamWatch
+{
+    internal static class Programme
+    {
+        public const string VERSION = "0.5.2";
+        public const string EDITEUR = "Icare & Dédale";
+
+        [STAThread]
+        private static void Main(string[] arguments)
+        {
+            // Une seule instance : relancer l'exe ne doit pas empiler les icônes.
+            bool estPremiere;
+            using (Mutex verrou = new Mutex(true, "RamWatch-instance-unique", out estPremiere))
+            {
+                if (!estPremiere) return;
+                Natif.SetProcessDPIAware(); // avant toute fenêtre, sinon texte flou à 125-150 %
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                // --panneau : ouvre le panneau dès le lancement, pour les captures de vérification.
+                bool ouvrirPanneau = Array.IndexOf(arguments, "--panneau") >= 0;
+                Application.Run(new ContexteRamWatch(ouvrirPanneau));
+            }
+        }
+    }
+
+    internal sealed class ContexteRamWatch : ApplicationContext
+    {
+        private const int INTERVALLE_MS = 5000;
+        private const int RELEVES_PAR_ECHANTILLON = 6; // processus relevés toutes les 30 s au calme
+        private const int DELAI_DOUBLE_CLIC_MS = 300;
+
+        private readonly NotifyIcon _icone = new NotifyIcon();
+        private readonly System.Windows.Forms.Timer _minuterie = new System.Windows.Forms.Timer();
+        private readonly SuiviProcessus _suivi = new SuiviProcessus();
+        private readonly Reglages _reglages;
+        private const int NB_APPLIS_AVANT_DE_JOUER = 12;
+        private const int RELEVES_ESSAI_EPINGLAGE = 24; // Windows crée l'entrée de l'icône en quelques secondes ; on essaie 2 min
+
+        private readonly Arbitre _arbitre;
+        private readonly ModeJeu _modeJeu;
+        private readonly Panneau _panneau;
+        private readonly ToolStripMenuItem _menuModeAuto;
+        private readonly ToolStripMenuItem _menuAvantDeJouer;
+        private FenetreReglages _fenetreReglages;
+        private FenetreAPropos _fenetreAPropos;
+        private EtatMemoire _etat;
+        private List<GroupeProcessus> _groupes = new List<GroupeProcessus>();
+        private int _nbReleves;
+        private int _dernierPourcent = -1;
+        private int _dernierNiveau = -1;
+        private int _derniereTaille = -1;
+
+        public ContexteRamWatch(bool ouvrirPanneau)
+        {
+            _reglages = Reglages.Charger();
+            Seuils.Utiliser(_reglages.Seuils);
+            Journal.Purger();
+            _arbitre = new Arbitre(_reglages, Notifier);
+            _modeJeu = new ModeJeu(_reglages, Notifier);
+            _panneau = new Panneau(Notifier, _reglages, BasculerModeAuto, OuvrirReglages);
+
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Items.Add("Ouvrir le panneau", null, delegate { OuvrirPanneau(); });
+            _menuModeAuto = new ToolStripMenuItem("Mode automatique", null, delegate { BasculerModeAuto(); });
+            _menuModeAuto.Checked = _reglages.ModeAuto;
+            menu.Items.Add(_menuModeAuto);
+            _menuAvantDeJouer = new ToolStripMenuItem("Fermer avant de jouer");
+            _menuAvantDeJouer.DropDownItems.Add("…"); // sans élément, la flèche du sous-menu n'apparaît pas
+            _menuAvantDeJouer.DropDownOpening += delegate { RemplirAvantDeJouer(); };
+            menu.Items.Add(_menuAvantDeJouer);
+            menu.Items.Add("Réglages", null, delegate { OuvrirReglages(); });
+            menu.Items.Add("Journal", null, delegate { Journal.Ouvrir(); });
+            menu.Items.Add("À propos de RamWatch", null, delegate { AfficherAPropos(); });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Quitter", null, delegate { Quitter(); });
+            _icone.ContextMenuStrip = menu;
+            _icone.MouseClick += SurClicIcone;
+
+            Relever();
+            _groupes = _suivi.Echantillonner();
+            _icone.Visible = true;
+
+            _minuterie.Interval = INTERVALLE_MS;
+            _minuterie.Tick += delegate { Relever(); };
+            _minuterie.Start();
+
+            if (ouvrirPanneau) OuvrirPanneau();
+        }
+
+        private void Relever()
+        {
+            try { _etat = EtatMemoire.Lire(); }
+            catch (Win32Exception ex)
+            {
+                _icone.Text = "RamWatch : lecture impossible (" + ex.NativeErrorCode + ")";
+                return;
+            }
+            MettreAJourIcone();
+
+            _nbReleves++;
+            EpinglerUneFois();
+            bool tendu = _reglages.ModeAuto && (Arbitre.EstTendu(_etat) || _arbitre.AttendUnePartie);
+            bool groupesFrais = _panneau.Visible || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
+            if (groupesFrais) _groupes = _suivi.Echantillonner();
+
+            if (_panneau.Visible) _panneau.MettreAJour(_etat, _groupes);
+            if (groupesFrais) _modeJeu.Suivre(_groupes);
+            _arbitre.Surveiller(_etat, _groupes, groupesFrais, _reglages.ModeAuto);
+        }
+
+        private void EpinglerUneFois()
+        {
+            if (_nbReleves > RELEVES_ESSAI_EPINGLAGE) return;
+            if (string.Equals(_reglages.IconeEpingleePour, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return;
+            if (!Epinglage.Epingler()) return;
+            _reglages.IconeEpingleePour = Application.ExecutablePath;
+            _reglages.Enregistrer();
+        }
+
+        private void MettreAJourIcone()
+        {
+            int pourcent = _etat.PourcentCommit;
+            int niveau = _etat.Niveau;
+            int taille = SystemInformation.SmallIconSize.Width;
+            // Infobulle : 63 caractères au plus, limite imposée par Windows.
+            _icone.Text = "Mémoire engagée " + pourcent + " %, " + Format.Go(_etat.DisponibleOctets) + " de RAM libre";
+
+            if (pourcent == _dernierPourcent && niveau == _dernierNiveau && taille == _derniereTaille) return;
+            _dernierPourcent = pourcent;
+            _dernierNiveau = niveau;
+            _derniereTaille = taille;
+
+            Icon ancienne = _icone.Icon;
+            _icone.Icon = IconeAnneau.Dessiner(pourcent, Theme.CouleurNiveau(niveau), taille);
+            if (ancienne != null) ancienne.Dispose();
+        }
+
+        // Sous-menu à cocher : les plus grosses applis ouvertes, plus celles déjà choisies
+        // même si elles sont fermées en ce moment. Les lanceurs et les jeux n'y figurent pas.
+        private void RemplirAvantDeJouer()
+        {
+            _menuAvantDeJouer.DropDownItems.Clear();
+            ToolStripMenuItem explication = new ToolStripMenuItem("Fermées au lancement d'un jeu, relancées après");
+            explication.Enabled = false;
+            _menuAvantDeJouer.DropDownItems.Add(explication);
+            _menuAvantDeJouer.DropDownItems.Add(new ToolStripSeparator());
+
+            Dictionary<string, string> choix = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string nom in _reglages.AvantDeJouer) choix[nom] = nom;
+            foreach (GroupeProcessus g in _groupes)
+            {
+                if (choix.Count >= NB_APPLIS_AVANT_DE_JOUER + _reglages.AvantDeJouer.Count) break;
+                if (Protections.EstLanceur(g) || Protections.EstUnJeu(g)) continue;
+                choix[g.Nom] = g.Libelle;
+            }
+
+            foreach (KeyValuePair<string, string> c in choix.OrderBy(c => c.Value))
+            {
+                string nom = c.Key;
+                ToolStripMenuItem element = new ToolStripMenuItem(c.Value);
+                element.Checked = _reglages.EstAvantDeJouer(nom);
+                element.Click += delegate { _reglages.BasculerAvantDeJouer(nom); };
+                _menuAvantDeJouer.DropDownItems.Add(element);
+            }
+        }
+
+        private void BasculerModeAuto() { DefinirModeAuto(!_reglages.ModeAuto); }
+
+        private void DefinirModeAuto(bool actif)
+        {
+            if (actif == _reglages.ModeAuto) return;
+            _reglages.ModeAuto = actif;
+            _reglages.Enregistrer();
+            _menuModeAuto.Checked = _reglages.ModeAuto;
+            if (!_reglages.ModeAuto) _arbitre.Desactiver();
+            Journal.Ecrire("Réglage", "Mode automatique", _reglages.ModeAuto ? "activé" : "désactivé");
+        }
+
+        private void SurClicIcone(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            if (_panneau.Visible) { _panneau.Hide(); return; }
+            // Le clic qui vient de fermer le panneau (perte du focus) ne doit pas le rouvrir.
+            if ((DateTime.Now - _panneau.DernierMasquage).TotalMilliseconds < DELAI_DOUBLE_CLIC_MS) return;
+            OuvrirPanneau();
+        }
+
+        private void OuvrirPanneau()
+        {
+            if (_etat == null) return;
+            _groupes = _suivi.Echantillonner();
+            _panneau.Afficher(_etat, _groupes);
+        }
+
+        private void Notifier(string texte)
+        {
+            _icone.ShowBalloonTip(8000, "RamWatch", texte, ToolTipIcon.Info);
+        }
+
+        // Une seule fenêtre de chaque sorte : un second clic ramène celle déjà ouverte.
+        private void OuvrirReglages()
+        {
+            if (_fenetreReglages == null || _fenetreReglages.IsDisposed)
+                _fenetreReglages = new FenetreReglages(_reglages, DefinirModeAuto, delegate { return _groupes; });
+            _fenetreReglages.Show();
+            _fenetreReglages.Activate();
+        }
+
+        private void AfficherAPropos()
+        {
+            if (_fenetreAPropos == null || _fenetreAPropos.IsDisposed) _fenetreAPropos = new FenetreAPropos();
+            _fenetreAPropos.Show();
+            _fenetreAPropos.Activate();
+        }
+
+        private void Quitter()
+        {
+            _minuterie.Stop();
+            _arbitre.Desactiver(); // rend leur priorité mémoire normale aux applis
+            _icone.Visible = false; // sinon l'icône reste affichée jusqu'au survol de la souris
+            _icone.Dispose();
+            ExitThread();
+        }
+    }
+}
