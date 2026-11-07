@@ -18,6 +18,12 @@ RamWatch/
   mac/                    appli Python (à créer)
 ```
 
+## Dépôt
+- GitHub privé `caine777-data/RamWatch` (branche `main`), créé le 2026-11-07.
+- Workflow `.github/workflows/windows.yml` : il construit l'exe et l'installeur à chaque envoi et les dépose dans les artefacts. Un tag `vX.Y.Z`, qui doit être égal à `VERSION` dans `Programme.cs`, publie la release avec l'installeur.
+- Premier run (commit 5de2b1e) réussi. Avertissement sans conséquence : `checkout@v4` et `upload-artifact@v4` tournent sous Node 20, qui est déprécié. Il faudra passer à leurs versions suivantes quand elles seront confirmées.
+- Exclus du dépôt : `windows/build/` et `outils/releves/` (applis du poste de Cédric).
+
 ## Règles techniques
 - Windows : C# 5 seulement (`csc.exe` de .NET Framework 4, `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). Pas de `$"..."`, de `?.` ni de `=>` sur les membres. Les fichiers `.cs` en UTF-8 avec BOM. Appeler `SetProcessDPIAware` au démarrage.
 - Les scripts `.ps1` livrés visent Windows PowerShell 5.1 et sont en UTF-8 avec BOM.
