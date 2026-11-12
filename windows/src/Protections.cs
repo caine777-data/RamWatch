@@ -63,8 +63,16 @@ namespace RamWatch
                 && (etatEcran == Natif.QUNS_BUSY || etatEcran == Natif.QUNS_RUNNING_D3D_FULL_SCREEN);
         }
 
+        /// <summary>Vrai si un jeu, ou une appli en plein écran, est en cours : pas d'avis à l'écran.
+        /// Peu coûteux (chemins en cache), contrairement à Analyser : appelable à chaque relevé.</summary>
+        public static bool JeuEnCours(List<GroupeProcessus> groupes)
+        {
+            return PleinEcran() || groupes.Any(EstUnJeu);
+        }
+
         /// <summary>Remplit la raison de protection de chaque groupe (null = candidat possible)
-        /// et renvoie vrai si un jeu, ou une appli en plein écran, est en cours : pas d'avis à l'écran.</summary>
+        /// et renvoie JeuEnCours. Coûteux (sessions audio, parcours des fenêtres, environ 150 ms) :
+        /// à n'appeler que juste avant une action.</summary>
         public static bool Analyser(List<GroupeProcessus> groupes, Reglages reglages)
         {
             bool pleinEcran = PleinEcran();

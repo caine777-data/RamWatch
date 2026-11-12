@@ -20,7 +20,18 @@ namespace RamWatch
     {
         private const int OUBLI_MIN = 30;              // une appli refusée ou sans réponse est laissée tranquille 30 min
         private const int REDEGONFLAGE_MIN = 10;       // inutile de redégonfler une appli juste après
+        // Une appli qui rend moins de 50 Mo reprend aussitôt sa mémoire : la redégonfler toutes les
+        // 10 min ne faisait que faire travailler le disque (journal du 2026-11-12 : « 0,0 Go rendus »
+        // pour les sept mêmes applis toutes les 30 min). On la laisse tranquille 2 h.
+        private const long DEGONFLAGE_UTILE_OCTETS = 50L * 1024 * 1024;
+        private const int REDEGONFLAGE_INUTILE_MIN = 120;
         private const int PAUSE_APRES_FERMETURE_S = 15; // le temps qu'elle se ferme et qu'on remesure
+        // Abaisser les priorités demande de lire les protections (150 ms) : toutes les 30 s suffit,
+        // la priorité basse n'est qu'une préférence donnée à Windows.
+        private const int REDUCTION_PRIORITES_S = 30;
+        // Le commit de certains PC fait des allers-retours de 25 points en une minute :
+        // une ligne de journal par épisode noyait le reste. Au plus une toutes les 10 min.
+        private const int ANTICIPATION_JOURNAL_MIN = 10;
         private const int VERIFICATION_S = 10;
         private const double BONUS_LANCEUR = 3;
         private const double ACTIVITE_RECENTE_MIN = 1;
@@ -41,8 +52,15 @@ namespace RamWatch
         private readonly Queue<int> _historiqueCommit = new Queue<int>();
         private readonly Queue<int> _historiqueDisponible = new Queue<int>();
         private bool _anticipationEnCours;
+        private int _relevesMontee, _relevesChute;
+        private DateTime _prochainJournalAnticipation = DateTime.MinValue;
+        private DateTime _prochaineReduction = DateTime.MinValue;
+        private DateTime _prochainDegonflage = DateTime.MinValue;
         private readonly Dictionary<string, DateTime> _oubliesJusqua = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, DateTime> _degonfles = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DateTime> _redegonflagePasAvant = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        // Applis qui ont refusé de se fermer malgré la demande : on ne les repropose plus
+        // jusqu'au prochain démarrage de RamWatch (RazerAppEngine, deux refus le 2026-11-12).
+        private readonly HashSet<string> _resistantes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<int, string> _prioriteReduite = new Dictionary<int, string>();
         private readonly List<Verification> _verifications = new List<Verification>();
         private readonly List<string> _fermesPendantJeu = new List<string>();
@@ -90,42 +108,62 @@ namespace RamWatch
             RetablirPrioritesActives(groupes);
             if (!groupesFrais || (!EstTendu(etat) && !AttendUnePartie)) return;
 
-            bool jeu = Protections.Analyser(groupes, _reglages);
+            bool jeu = Protections.JeuEnCours(groupes);
             if (_jeuEnCours && !jeu) ResumerPartie();
             _jeuEnCours = jeu;
 
-            bool monteeRapide = MonteeRapide(etat), chuteRapide = ChuteRapide(etat);
+            bool monteeRapide = MonteeRapide(), chuteRapide = ChuteRapide();
             SignalerAnticipation(etat, monteeRapide || chuteRapide);
 
-            if (_relevesCommitOrange >= Seuils.RELEVES_CONFIRMATION) ReduirePriorites(groupes);
+            // Ce qu'il y a à faire, décidé sur des critères peu coûteux. Les protections (son,
+            // fenêtres, environ 150 ms) ne sont lues que si une action est réellement envisagée :
+            // les lire à chaque relevé occupait 16 % d'un cœur sur un PC toujours au-dessus de 70 %.
+            bool reduire = _relevesCommitOrange >= Seuils.RELEVES_CONFIRMATION && DateTime.Now >= _prochaineReduction;
+            bool degonfler = (_relevesRamBasse >= Seuils.RELEVES_CONFIRMATION || chuteRapide)
+                && DateTime.Now >= _prochainDegonflage && groupes.Any(EstADegonfler);
+            bool fermer = (_relevesCommitRouge >= Seuils.RELEVES_CONFIRMATION || monteeRapide) && FermetureEnvisageable(groupes);
+            if (!reduire && !degonfler && !fermer) return;
+
+            Protections.Analyser(groupes, _reglages);
+            if (reduire)
+            {
+                ReduirePriorites(groupes);
+                _prochaineReduction = DateTime.Now.AddSeconds(REDUCTION_PRIORITES_S);
+            }
             // Les deux problèmes ensemble : on dégonfle d'abord (effet immédiat), puis on ferme.
-            if (_relevesRamBasse >= Seuils.RELEVES_CONFIRMATION || chuteRapide) Degonfler(groupes);
-            if (_relevesCommitRouge >= Seuils.RELEVES_CONFIRMATION || monteeRapide) FermerUneAppli(etat, groupes);
+            if (degonfler) Degonfler(groupes);
+            if (fermer) FermerUneAppli(etat, groupes);
         }
 
         // --- Anticipation ------------------------------------------------------
 
-        // Le commit a pris 10 points en 30 s et dépasse déjà le seuil orange : le pic arrive.
-        private bool MonteeRapide(EtatMemoire etat)
+        // Le commit a pris 10 points en 30 s, dépasse le seuil orange, et ce depuis deux relevés :
+        // un pic d'une seule mesure (compilation, ouverture d'un gros fichier) ne compte pas.
+        private bool MonteeRapide() { return _relevesMontee >= Seuils.RELEVES_CONFIRMATION; }
+
+        private bool ChuteRapide() { return _relevesChute >= Seuils.RELEVES_CONFIRMATION; }
+
+        private void CompterTendances(EtatMemoire etat)
         {
-            return _historiqueCommit.Count == Seuils.ANTICIPATION_RELEVES
+            bool montee = _historiqueCommit.Count == Seuils.ANTICIPATION_RELEVES
                 && etat.PourcentCommit >= Seuils.CommitOrange
                 && etat.PourcentCommit - _historiqueCommit.Min() >= Seuils.ANTICIPATION_POINTS;
-        }
-
-        private bool ChuteRapide(EtatMemoire etat)
-        {
-            return _historiqueDisponible.Count == Seuils.ANTICIPATION_RELEVES
+            bool chute = _historiqueDisponible.Count == Seuils.ANTICIPATION_RELEVES
                 && etat.PourcentDisponible < Seuils.RamOrange
                 && _historiqueDisponible.Max() - etat.PourcentDisponible >= Seuils.ANTICIPATION_POINTS;
+            _relevesMontee = montee ? _relevesMontee + 1 : 0;
+            _relevesChute = chute ? _relevesChute + 1 : 0;
         }
 
-        // Une ligne de journal par épisode, pas une à chaque relevé.
+        // Une ligne de journal par épisode, et au plus une toutes les 10 min.
         private void SignalerAnticipation(EtatMemoire etat, bool rapide)
         {
-            if (rapide && !_anticipationEnCours)
+            if (rapide && !_anticipationEnCours && DateTime.Now >= _prochainJournalAnticipation)
+            {
                 Journal.Ecrire("Anticipation", "Mémoire", "hausse rapide : engagée " + etat.PourcentCommit
                     + " %, RAM disponible " + etat.PourcentDisponible + " %");
+                _prochainJournalAnticipation = DateTime.Now.AddMinutes(ANTICIPATION_JOURNAL_MIN);
+            }
             _anticipationEnCours = rapide;
         }
 
@@ -137,6 +175,7 @@ namespace RamWatch
             _prioriteReduite.Clear();
             if (_avis != null) { _avis.Abandonner(); _avis = null; }
             _relevesCommitOrange = _relevesCommitRouge = _relevesCommitCritique = _relevesRamBasse = 0;
+            _relevesMontee = _relevesChute = 0;
         }
 
         private void CompterReleves(EtatMemoire etat)
@@ -152,6 +191,7 @@ namespace RamWatch
             _historiqueDisponible.Enqueue(etat.PourcentDisponible);
             while (_historiqueCommit.Count > Seuils.ANTICIPATION_RELEVES) _historiqueCommit.Dequeue();
             while (_historiqueDisponible.Count > Seuils.ANTICIPATION_RELEVES) _historiqueDisponible.Dequeue();
+            CompterTendances(etat);
         }
 
         // --- Candidats ---------------------------------------------------------
@@ -172,12 +212,31 @@ namespace RamWatch
         // Une appli qu'on peut proposer de fermer : assez grosse pour que ça change quelque chose,
         // fermable poliment (une fenêtre), et pas un composant de Windows. Les lanceurs sans
         // fenêtre restent candidats : le forçage leur est permis (décision du 2026-11-07).
+        // Protection et AUneFenetre supposent un Protections.Analyser juste avant.
         private bool EstCandidatFermeture(GroupeProcessus g)
         {
-            return g.Protection == null && EstInactif(g) && !EstOublie(g.Nom)
+            return EstFermablePeutEtre(g) && g.Protection == null
+                && (g.AUneFenetre || Protections.EstLanceur(g));
+        }
+
+        // Partie peu coûteuse de EstCandidatFermeture : utilisable avant d'avoir lu les protections.
+        private bool EstFermablePeutEtre(GroupeProcessus g)
+        {
+            return EstInactif(g) && !EstOublie(g.Nom) && !_resistantes.Contains(g.Nom)
                 && g.PriveeOctets >= Seuils.TAILLE_MIN_FERMETURE_OCTETS
-                && (g.AUneFenetre || Protections.EstLanceur(g))
                 && !Protections.EstComposantWindows(g);
+        }
+
+        // Vrai si FermerUneAppli a une chance d'agir ce tour-ci. Sans appli déjà autorisée ni
+        // urgence, seule une question est possible : inutile tant que la pause n'est pas finie.
+        private bool FermetureEnvisageable(List<GroupeProcessus> groupes)
+        {
+            if (_avis != null || DateTime.Now < _prochaineFermeture) return false;
+            List<GroupeProcessus> possibles = groupes.Where(EstFermablePeutEtre).ToList();
+            if (possibles.Count == 0) return false;
+            return DateTime.Now >= _prochaineQuestion
+                || _relevesCommitCritique >= Seuils.RELEVES_CONFIRMATION
+                || possibles.Any(g => _reglages.EstSacrifiable(g.Nom));
         }
 
         private static double Score(GroupeProcessus g)
@@ -231,26 +290,37 @@ namespace RamWatch
 
         private void Degonfler(List<GroupeProcessus> groupes)
         {
-            IEnumerable<GroupeProcessus> cibles = groupes
-                .Where(g => g.Protection == null && EstInactif(g) && !RecemmentDegonfle(g.Nom)
-                    && g.PriveeOctets >= Seuils.TAILLE_MIN_DEGONFLAGE_OCTETS && !Protections.EstComposantWindows(g))
-                .OrderByDescending(g => g.PriveeOctets);
+            List<GroupeProcessus> cibles = groupes
+                .Where(g => g.Protection == null && EstADegonfler(g))
+                .OrderByDescending(g => g.PriveeOctets).ToList();
+
+            // Toutes les cibles possibles étaient protégées (premier plan, son...) : la situation ne
+            // changera pas au prochain relevé, inutile de relire les protections avant 30 s.
+            if (cibles.Count == 0)
+            {
+                _prochainDegonflage = DateTime.Now.AddSeconds(REDUCTION_PRIORITES_S);
+                return;
+            }
 
             foreach (GroupeProcessus g in cibles)
             {
                 long libere = Actions.Degonfler(g);
-                _degonfles[g.Nom] = DateTime.Now;
+                bool utile = libere >= DEGONFLAGE_UTILE_OCTETS;
+                _redegonflagePasAvant[g.Nom] = DateTime.Now.AddMinutes(utile ? REDEGONFLAGE_MIN : REDEGONFLAGE_INUTILE_MIN);
                 EtatMemoire apres = EtatMemoire.Lire();
                 Journal.Ecrire("Dégonflé", g.Libelle, Format.Go(libere) + " rendus, RAM disponible "
-                    + apres.PourcentDisponible + " %");
+                    + apres.PourcentDisponible + " %" + (utile ? "" : ", trop peu : pas de nouvel essai avant 2 h"));
                 if (apres.PourcentDisponible >= Seuils.RamOrange) break;
             }
         }
 
-        private bool RecemmentDegonfle(string nom)
+        // Critères peu coûteux (sans les protections) : utilisable avant Protections.Analyser.
+        private bool EstADegonfler(GroupeProcessus g)
         {
-            DateTime quand;
-            return _degonfles.TryGetValue(nom, out quand) && (DateTime.Now - quand).TotalMinutes < REDEGONFLAGE_MIN;
+            DateTime pasAvant;
+            if (_redegonflagePasAvant.TryGetValue(g.Nom, out pasAvant) && DateTime.Now < pasAvant) return false;
+            return EstInactif(g) && g.PriveeOctets >= Seuils.TAILLE_MIN_DEGONFLAGE_OCTETS
+                && !_reglages.EstJamais(g.Nom) && !Protections.EstComposantWindows(g);
         }
 
         // --- Mémoire engagée haute : fermer ------------------------------------
@@ -260,7 +330,12 @@ namespace RamWatch
             if (_avis != null || DateTime.Now < _prochaineFermeture) return;
 
             List<GroupeProcessus> candidats = groupes.Where(EstCandidatFermeture).OrderByDescending(Score).ToList();
-            if (candidats.Count == 0) return;
+            if (candidats.Count == 0)
+            {
+                // Tous protégés : pas la peine de relire les protections à chaque relevé.
+                _prochaineFermeture = DateTime.Now.AddSeconds(REDUCTION_PRIORITES_S);
+                return;
+            }
 
             GroupeProcessus autorise = candidats.FirstOrDefault(g => _reglages.EstSacrifiable(g.Nom));
 
@@ -389,8 +464,18 @@ namespace RamWatch
                     if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
                     continue;
                 }
-                Oublier(v.Groupe.Nom);
-                Journal.Ecrire("Résiste", v.Groupe.Libelle, "ne s'est pas fermé, attend peut-être un enregistrement");
+                // Un lanceur ne contient pas de document : le forçage lui est permis (décision du 2026-11-07),
+                // et le laisser ouvert faisait reproposer sa fermeture toutes les 30 min.
+                if (Protections.EstLanceur(v.Groupe))
+                {
+                    Actions.Forcer(v.Groupe);
+                    Journal.Ecrire("Forcé", v.Groupe.Libelle, Format.Go(v.Groupe.PriveeOctets)
+                        + " libérés, lanceur qui refusait de se fermer");
+                    if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
+                    continue;
+                }
+                _resistantes.Add(v.Groupe.Nom);
+                Journal.Ecrire("Résiste", v.Groupe.Libelle, "ne s'est pas fermé, plus proposé jusqu'au prochain démarrage de RamWatch");
                 if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " ne s'est pas fermé : il attend peut-être que vous enregistriez.");
             }
         }

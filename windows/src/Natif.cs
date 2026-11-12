@@ -43,6 +43,63 @@ namespace RamWatch
         [DllImport("psapi.dll", SetLastError = true)]
         public static extern bool EmptyWorkingSet(IntPtr processus);
 
+        // Processus d'une seule session en un appel (nom, mémoire privée, temps processeur), sans
+        // ouvrir aucun d'eux. Mesures du 2026-11-12 sur le PC de Cédric (580 processus, 13 000 threads) :
+        // Process.GetProcesses 170 ms, liste globale (classe 5) 170 ms, liste de la session (classe 53) 13 ms.
+        // La classe 53 attend une SYSTEM_SESSION_PROCESS_INFORMATION qui pointe vers le tampon,
+        // et y écrit des SYSTEM_PROCESS_INFORMATION comme la classe 5.
+        public const int SYSTEM_SESSION_PROCESS_INFORMATION_CLASSE = 53;
+        public const uint STATUS_INFO_LENGTH_MISMATCH = 0xC0000004;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SYSTEM_SESSION_PROCESS_INFORMATION
+        {
+            public uint SessionId;
+            public uint TailleTampon;
+            public IntPtr Tampon;
+        }
+
+        // Disposition documentée de SYSTEM_PROCESS_INFORMATION (winternl.h) ; l'alignement séquentiel
+        // des IntPtr donne les bons décalages en 32 comme en 64 bits. Les champs non lus restent
+        // déclarés : ils fixent la position des suivants.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SYSTEM_PROCESS_INFORMATION
+        {
+            public uint NextEntryOffset;
+            public uint NumberOfThreads;
+            public long WorkingSetPrivateSize;
+            public uint HardFaultCount;
+            public uint NumberOfThreadsHighWatermark;
+            public ulong CycleTime;
+            public long CreateTime;
+            public long UserTime;          // unités de 100 ns
+            public long KernelTime;        // unités de 100 ns
+            public ushort NomLongueur;     // ImageName (UNICODE_STRING), en octets
+            public ushort NomLongueurMax;
+            public IntPtr NomTampon;
+            public int BasePriority;
+            public IntPtr UniqueProcessId;
+            public IntPtr InheritedFromUniqueProcessId;
+            public uint HandleCount;
+            public uint SessionId;
+            public IntPtr UniqueProcessKey;
+            public IntPtr PeakVirtualSize;
+            public IntPtr VirtualSize;
+            public uint PageFaultCount;
+            public IntPtr PeakWorkingSetSize;
+            public IntPtr WorkingSetSize;
+            public IntPtr QuotaPeakPagedPoolUsage;
+            public IntPtr QuotaPagedPoolUsage;
+            public IntPtr QuotaPeakNonPagedPoolUsage;
+            public IntPtr QuotaNonPagedPoolUsage;
+            public IntPtr PagefileUsage;
+            public IntPtr PeakPagefileUsage;
+            public IntPtr PrivatePageCount; // en octets, malgré son nom : c'est Process.PrivateMemorySize64
+        }
+
+        [DllImport("ntdll.dll")]
+        public static extern uint NtQuerySystemInformation(int classe, ref SYSTEM_SESSION_PROCESS_INFORMATION demande, int taille, out int tailleRequise);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern IntPtr OpenProcess(uint acces, bool heritable, int pid);
 

@@ -99,6 +99,20 @@ RamWatch/
   - Testé sur la Table des caractères, la Calculatrice et une appli qui se cache : 0 processus restant dans les trois cas.
   - Ses listes « jamais » contiennent maintenant plusieurs services qui ne seraient plus proposés de toute façon (NVIDIA, Nahimic, OneDrive…). Ce sont ses choix, on les laisse.
 
+- 2026-11-12 : version 0.5.5, étude de l'appli sur le PC de Cédric (31,5 Go de RAM, commit toujours au-dessus de 70 %, 580 processus, 13 000 threads). Pistes A puis B choisies par Cédric.
+  - A, légèreté : RamWatch occupait 16 % d'un cœur ; il en occupe 0,5 % (35 Mo privés).
+    - Relevé : `NtQuerySystemInformation` classe 53 (processus de la session seulement) en 13 ms, contre 170 ms pour `Process.GetProcesses` comme pour la classe 5. Vérifié identique à `Get-Process` (0 écart sur 90 groupes).
+    - Cause principale : `NomPremierPlan` passait par `GetProcessById(...).ProcessName`, qui relit tous les processus du système (170 ms), deux fois par relevé. Remplacé par `QueryFullProcessImageName`. Libellés lus par `FileVersionInfo` sur le chemin de l'exe, et seulement à partir de 50 Mo.
+    - `Protections.Analyser` (son, fenêtres) n'est appelé que si une action est envisagée ; `Protections.JeuEnCours` (peu coûteux) le remplace à chaque relevé. Priorités abaissées toutes les 30 s au plus. Si toutes les cibles sont protégées, nouvel essai dans 30 s.
+    - Règle : aucun `Process.GetProcessById`, `ProcessName`, `MainModule` ni `GetProcesses` dans la boucle de 5 s.
+  - B, mode automatique :
+    - une appli qui rend moins de 50 Mo au dégonflage n'est plus redégonflée avant 2 h (le journal montrait « 0,0 Go rendus » toutes les 30 min) ;
+    - la hausse rapide doit tenir deux relevés, et le journal la note au plus une fois toutes les 10 min ;
+    - une appli qui résiste à la fermeture : forcée si c'est un lanceur, sinon plus proposée jusqu'au redémarrage de RamWatch ;
+    - priorité mémoire : vérifié que le retour au premier plan la rétablit (`RetablirPrioritesActives` à chaque relevé), rien à changer.
+  - Testé : Fermer sur la Table des caractères, la Calculatrice et une appli qui se cache (0 processus restant). Scripts dans le dossier temporaire de session (`test-fermer.ps1`, `appli-cachee.ps1`), à recréer s'ils ont disparu.
+  - Piste C proposée, pas faite : journal regroupé (« Dégonflé 7 applis : 1,2 Go »), aperçu à montrer à Cédric avant.
+
 ## Points ouverts
 - Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.
 - Au démarrage de RamWatch, toutes les applis comptent comme actives : aucune action automatique pendant les 15 premières minutes.
