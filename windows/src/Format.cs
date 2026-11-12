@@ -20,6 +20,15 @@ namespace RamWatch
             return (int)duree.TotalHours + " h " + duree.Minutes.ToString("00");
         }
 
+        /// <summary>« A, B, C et 4 autres » : une liste qui tient sur une ligne du journal.</summary>
+        public static string Enumeration(System.Collections.Generic.IList<string> elements, int maximum)
+        {
+            if (elements.Count <= maximum) return string.Join(", ", elements);
+            int reste = elements.Count - maximum;
+            return string.Join(", ", System.Linq.Enumerable.Take(elements, maximum))
+                + " et " + reste + (reste > 1 ? " autres" : " autre");
+        }
+
         public static string Inactivite(GroupeProcessus groupe)
         {
             if (groupe.Inactivite.TotalMinutes < 1) return "actif";

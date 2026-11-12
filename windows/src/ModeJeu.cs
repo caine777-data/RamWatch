@@ -51,6 +51,8 @@ namespace RamWatch
             if (_reglages.AvantDeJouer.Count == 0) return;
 
             Protections.Analyser(groupes, _reglages); // son, document non enregistré, premier plan
+            List<string> fermees = new List<string>();
+            long total = 0;
             foreach (GroupeProcessus g in groupes.Where(g => _reglages.EstAvantDeJouer(g.Nom)))
             {
                 if (Protections.EstLanceur(g)) continue;
@@ -64,10 +66,15 @@ namespace RamWatch
                     Journal.Ecrire("Non fermé", g.Libelle, "avant de jouer : aucune fenêtre à fermer");
                     continue;
                 }
-                Journal.Ecrire("Avant jeu", g.Libelle, Format.Go(g.PriveeOctets) + ", fermeture demandée");
+                fermees.Add(g.Libelle);
+                total += g.PriveeOctets;
                 if (!string.IsNullOrEmpty(g.Chemin))
                     _fermees.Add(new AppliFermee { Nom = g.Nom, Libelle = g.Libelle, Chemin = g.Chemin });
             }
+            // Une ligne pour toutes les fermetures demandées, comme pour le dégonflage.
+            if (fermees.Count > 0)
+                Journal.Ecrire("Avant jeu", fermees.Count + (fermees.Count > 1 ? " applis" : " appli"),
+                    Format.Go(total) + ", fermeture demandée : " + Format.Enumeration(fermees, 3));
         }
 
         private void RelancerApresJeu()

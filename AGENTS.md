@@ -46,6 +46,7 @@ RamWatch/
   - `Avis.cs` : question et préavis ;
   - `ModeJeu.cs` : fermer avant de jouer, relancer après ;
   - `DetecteurFuites.cs` : croissance sur 2 h ;
+  - `PiloteComfyUI.cs` : décharge les modèles de ComfyUI au repos par son API ;
   - `Panneau.cs`, `FenetreVolante.cs` (base commune du dessin), `Reglages.cs`, `Journal.cs`, `Format.cs`, `IconeAnneau.cs` (pastille), `Theme.cs`, `Natif.cs`.
 - Données : `%APPDATA%\RamWatch\reglages.json` et `journal.txt`.
 - Vérification sans clic : charger l'exe par réflexion depuis PowerShell 5.1 lancé en `-STA` (types internes, `BindingFlags NonPublic`). On peut fabriquer un `EtatMemoire` simulé (champs publics) et appeler `Arbitre.Evaluer` deux fois. Pour capturer un panneau non affiché, appeler `OnPaint` sur un `Bitmap`. Un avis affiché se capture avec `PrintWindow`. L'appli de test ne doit pas être au premier plan, sinon elle est protégée. Utiliser la Table des caractères (`charmap`), jamais le Bloc-notes, qui s'ouvre en onglet dans la fenêtre de l'utilisateur.
@@ -112,6 +113,16 @@ RamWatch/
     - priorité mémoire : vérifié que le retour au premier plan la rétablit (`RetablirPrioritesActives` à chaque relevé), rien à changer.
   - Testé : Fermer sur la Table des caractères, la Calculatrice et une appli qui se cache (0 processus restant). Scripts dans le dossier temporaire de session (`test-fermer.ps1`, `appli-cachee.ps1`), à recréer s'ils ont disparu.
   - Piste C proposée, pas faite : journal regroupé (« Dégonflé 7 applis : 1,2 Go »), aperçu à montrer à Cédric avant.
+
+- 2026-11-12 : version 0.5.6 (pas encore publiée), piste C demandée par Cédric.
+  - Une ligne de journal par passe de dégonflage (`Arbitre.JournaliserDegonflage`), par lot de priorités et par lancement de jeu (« Avant jeu »), avec `Format.Enumeration` (« A, B, C et 3 autres »). L'essentiel en tête de ligne : le panneau coupe la fin.
+  - Testé par réflexion sur une copie sauvegardée du journal (restauré à l'octet près). Piège : ne jamais tronquer le vrai journal pour retirer une ligne de test, RamWatch ou Cédric peuvent y avoir écrit entre-temps.
+- 2026-11-12 : version 0.6.0 (pas encore publiée), pilote ComfyUI choisi par Cédric (cahier § 5.7).
+  - `PiloteComfyUI.cs` : interroge `GET /queue` toutes les 15 s (60 s s'il est absent) sur le pool de threads, `POST /free` au repos. `Arbitre` : `SuivreComfyUI`, `ComfyUIALiberer`, `LibererComfyUI`, `ProtegerComfyUI` ; le groupe `python` n'est plus dégonflé quand ComfyUI répond.
+  - Testé contre un faux ComfyUI (`faux_comfyui.py` du dossier temporaire de session, lancé avec le Python embarqué de ComfyUI sur le port 18188) : présence, occupation, une seule demande `/free`, protection pendant une génération, ligne « Libéré ComfyUI : 23,0 Go rendus ». Pas encore vérifié sur le vrai ComfyUI : il était fermé.
+  - Pièges : un serveur TCP écrit en PowerShell 5.1 ne se met jamais à écouter sur ce poste (antivirus probable), d'où le serveur Python. Le port 8188 est resté réservé (« Bound ») par le ComfyUI fermé de force. Après un rechargement des modèles, l'interrogation peut ne pas avoir encore vu la génération : le rechargement compte comme une activité, sinon on relibère aussitôt.
+  - CPU de RamWatch mesuré à 0,4 % d'un cœur avec le pilote.
+  - Mesures du soir pour les pistes suivantes : ComfyUI (python) occupe 25 Go au repos, file vide, lancé avec `--disable-dynamic-vram` ; son API locale a une route `POST /free`. Le fichier d'échange est géré par Windows : la limite de commit est passée de 52,5 à 75,3 Go dans la journée. Standby 1,1 Go seulement : vider la liste d'attente ne servirait à rien. Applis au démarrage : environ 1,2 Go en tout (Razer, Microsoft Lists, OneDrive).
 
 ## Points ouverts
 - Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.

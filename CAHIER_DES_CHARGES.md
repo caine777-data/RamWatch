@@ -144,7 +144,14 @@ Bonus de catégorie : ×3 pour un lanceur ou un assistant connu, ×1 pour une ap
 - **Anticipation** : si le commit monte de plus de 10 points en 30 s, RamWatch passe au cran suivant sans attendre le seuil.
 - **Fuite** : un processus qui grossit de plus de 300 Mo sur 2 h, en montant à au moins 70 % des relevés (un relevé toutes les 5 min), donne lieu à un avis « Redémarrer » ou « Ignorer ». Même règle que `mesure-ram.ps1`. Le redémarrage ferme poliment, vérifie au bout de 10 s, puis relance. Une fuite ignorée n'est reproposée que 24 h plus tard. Cette surveillance marche même mode automatique coupé, puisqu'elle ne fait que proposer. Aucun avis en plein écran.
 - **Apprentissage** : une appli fermée trois fois à la main depuis le panneau est proposée pour la liste « sacrifiable » (« Autoriser » ou « Non merci »). Un refus est définitif.
-- **Journal** : chaque action est notée avec l'heure, l'appli, la mémoire libérée et la raison. Il est consultable dans le panneau et conservé 30 jours.
+- **Journal** : chaque action est notée avec l'heure, l'appli, la mémoire libérée et la raison. Il est consultable dans le panneau et conservé 30 jours. Depuis la 0.5.6, une passe qui touche plusieurs applis tient en une ligne (« Dégonflé 6 applis : 1,1 Go rendus… »).
+
+### 5.7 Applis pilotées (depuis la 0.6.0)
+Certaines applis gardent en mémoire des données qu'elles savent rendre sans être fermées. RamWatch passe alors par leur propre API plutôt que de les dégonfler ou de les fermer.
+- **ComfyUI** (choix de Cédric du 2026-11-12) : au repos, il garde ses modèles chargés (25 Go mesurés). Quand la mémoire est tendue et qu'aucune génération n'a eu lieu depuis le délai d'inactivité (15 min par défaut), RamWatch appelle `POST /free` (`unload_models` et `free_memory`) sur `127.0.0.1:8188`, ou `8000` pour ComfyUI Desktop. La prochaine génération recharge les modèles en quelques secondes.
+- Une seule libération par période de repos : il faut une génération (ou des modèles rechargés) avant la suivante.
+- Pendant une génération, ComfyUI est protégé comme un jeu. Il n'est jamais dégonflé, ce qui enverrait ses modèles dans le fichier d'échange.
+- Le journal note la mémoire réellement rendue, mesurée 20 s après.
 
 ## 6. Réglages
 
