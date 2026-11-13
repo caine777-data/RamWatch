@@ -147,6 +147,20 @@ namespace RamWatch
             finally { Natif.CloseHandle(h); }
         }
 
+        /// <summary>Date de création d'un processus (unités FILETIME), ou 0 s'il n'existe plus.
+        /// Sert à reconnaître un identifiant que Windows aurait réattribué à un autre processus.</summary>
+        public static long LireCreation(int pid)
+        {
+            IntPtr h = Natif.OpenProcess(Natif.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return 0;
+            try
+            {
+                long creation, fin, noyau, utilisateur;
+                return Natif.GetProcessTimes(h, out creation, out fin, out noyau, out utilisateur) ? creation : 0;
+            }
+            finally { Natif.CloseHandle(h); }
+        }
+
         // Processus vivants du groupe, relevés en un seul appel.
         // seulementConnus : ne garder que les identifiants du relevé d'origine. Indispensable pour
         // compter ceux qui restent après une fermeture : l'appli relancée entre-temps a d'autres

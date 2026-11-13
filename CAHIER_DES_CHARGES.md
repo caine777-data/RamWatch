@@ -85,8 +85,10 @@ Les deux chiffres ne mesurent pas la même chose (constat du prototype, 2026-11-
 
 | Signal (deux relevés de suite) | Action | Plateforme |
 |---|---|---|
-| commit ≥ 70 % | baisser la priorité mémoire des applis en arrière-plan (`SetProcessInformation`, `MEMORY_PRIORITY_LOW`) | Windows |
-| RAM disponible < 10 % | dégonfler les applis inactives depuis au moins 15 min, de la plus grosse à la plus petite, jusqu'à repasser au-dessus de 15 % | Windows |
+| RAM disponible < 15 % | baisser d'un cran la priorité mémoire des applis inactives depuis au moins 15 min (`SetProcessInformation`, `MEMORY_PRIORITY_BELOW_NORMAL`) | Windows |
+| RAM disponible < 10 % | dégonfler les applis inactives depuis au moins 1 h, trois au plus par passe, de la plus grosse à la plus petite, jusqu'à repasser au-dessus de 15 % | Windows |
+
+Correctif 0.8.1 (Cédric, 2026-11-13 : « j'ai l'impression que RamWatch fait ramer le PC »). Mesuré : RamWatch lui-même coûte 0,1 à 0,2 % d'un cœur. La latence venait de ses actions : priorité « basse » posée dès 70 % de mémoire engagée sur des applis inactives depuis 1 min (la priorité ne joue que sur la RAM physique, elle était inutile avec 57 % de RAM libre), et dégonflage d'applis rouvertes peu après, qui relisaient tout sur le disque. Les processus abaissés sont notés dans `priorites.txt` : un RamWatch arrêté de force les rétablit au démarrage suivant.
 | commit ≥ 85 % | fermer proprement l'appli la plus sacrifiable (§ 5.3), après préavis (§ 5.4), puis remesurer | les deux |
 | commit ≥ 95 % sans réponse | fermer le lanceur ou l'assistant le plus inactif (Steam, Epic, Razer, programme de mise à jour) | les deux |
 
@@ -164,7 +166,7 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 
 ### 5.9 Anticipation (depuis la 0.8.0, conception validée par Cédric le 2026-11-13)
 - **Grosses tâches** : une appli qui atteint 6 Go dans les 10 min suivant son lancement, trois fois, est retenue (un lancement léger lui retire un point). À son lancement suivant, en mode automatique, RamWatch prépare la place : pilotes au repos libérés, puis applis inactives dégonflées jusqu'à la taille qu'elle prend d'habitude.
-- **Profils** : « Jeu » (jeu en cours), « Création » (une appli pilotée ou une grosse tâche travaille ; on y reste 5 min après la dernière activité) et « Bureau ». En Création, la grosse tâche est protégée et le dégonflage commence dès le seuil orange. Chaque changement de profil est noté au journal.
+- **Profils** : « Jeu » (jeu en cours), « Création » (une appli pilotée ou une grosse tâche travaille ; on y reste 5 min après la dernière activité) et « Bureau ». En Création, la grosse tâche est protégée (le dégonflage anticipé dès le seuil orange a été retiré en 0.8.1 : il causait de la latence). Chaque changement de profil est noté au journal.
 - **Taille habituelle** : moyenne lissée de chaque appli d'au moins 300 Mo (une mesure toutes les 5 min, demi-vie d'un jour). Après un jour d'observation, une appli au-delà du double plus 1 Go reçoit un avis « occupe plus que d'habitude » (Redémarrer ou Ignorer 24 h).
 - Ce qui est appris est gardé dans `apprentissage.json` (enregistré toutes les 30 min et à l'arrêt).
 

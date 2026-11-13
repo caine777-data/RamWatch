@@ -27,6 +27,10 @@ namespace RamWatch
         // pour les sept mêmes applis toutes les 30 min). On la laisse tranquille 2 h.
         private const long DEGONFLAGE_UTILE_OCTETS = 50L * 1024 * 1024;
         private const int REDEGONFLAGE_INUTILE_MIN = 120;
+        // Correctif 0.8.1 (latence signalée par Cédric le 2026-11-13) : on ne dégonfle que ce qui dort
+        // depuis une heure, et peu à la fois.
+        private const int DEGONFLAGE_INACTIVITE_MIN = 60;
+        private const int MAX_DEGONFLAGES_PAR_PASSE = 3;
         private const int PAUSE_APRES_FERMETURE_S = 15; // le temps qu'elle se ferme et qu'on remesure
         // Abaisser les priorités demande de lire les protections (150 ms) : toutes les 30 s suffit,
         // la priorité basse n'est qu'une préférence donnée à Windows.
@@ -77,7 +81,7 @@ namespace RamWatch
         private readonly List<Verification> _verifications = new List<Verification>();
         private readonly List<string> _fermesPendantJeu = new List<string>();
 
-        private int _relevesCommitOrange, _relevesCommitRouge, _relevesCommitCritique, _relevesRamBasse;
+        private int _relevesCommitRouge, _relevesCommitCritique, _relevesRamBasse, _relevesRamOrange;
         private DateTime _prochaineFermeture = DateTime.MinValue;
         private DateTime _prochaineQuestion = DateTime.MinValue;
         private readonly HashSet<string> _prioriteAnnoncee = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -88,6 +92,45 @@ namespace RamWatch
         {
             _reglages = reglages;
             _notifier = notifier;
+            RetablirPrioritesOubliees();
+        }
+
+        // --- Priorités abaissées : filet de sécurité ---------------------------
+        // Un RamWatch arrêté de force (mise à jour, plantage, compilation) ne rend pas leur priorité
+        // normale aux applis. On note donc chaque processus abaissé (identifiant et date de création,
+        // car Windows réattribue les identifiants) et le démarrage suivant les rétablit.
+
+        private static readonly string CheminPriorites = System.IO.Path.Combine(Reglages.Dossier, "priorites.txt");
+
+        private static void RetablirPrioritesOubliees()
+        {
+            if (!System.IO.File.Exists(CheminPriorites)) return;
+            try
+            {
+                foreach (string ligne in System.IO.File.ReadAllLines(CheminPriorites))
+                {
+                    string[] c = ligne.Split(';');
+                    int pid;
+                    long creation;
+                    if (c.Length == 2 && int.TryParse(c[0], out pid) && long.TryParse(c[1], out creation)
+                        && creation != 0 && Actions.LireCreation(pid) == creation)
+                        Actions.ChangerPrioriteMemoire(pid, Natif.MEMORY_PRIORITY_NORMAL);
+                }
+                System.IO.File.Delete(CheminPriorites);
+            }
+            catch (System.IO.IOException) { } // fichier pris : on réessaiera au prochain démarrage
+        }
+
+        private void NoterPriorites()
+        {
+            try
+            {
+                if (_prioriteReduite.Count == 0) { System.IO.File.Delete(CheminPriorites); return; }
+                System.IO.File.WriteAllLines(CheminPriorites,
+                    _prioriteReduite.Keys.Select(pid => pid + ";" + Actions.LireCreation(pid)).ToArray());
+            }
+            catch (System.IO.IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         /// <summary>Vrai si la mémoire est assez tendue pour que le programme relève
@@ -142,12 +185,11 @@ namespace RamWatch
             // Ce qu'il y a à faire, décidé sur des critères peu coûteux. Les protections (son,
             // fenêtres, environ 150 ms) ne sont lues que si une action est réellement envisagée :
             // les lire à chaque relevé occupait 16 % d'un cœur sur un PC toujours au-dessus de 70 %.
-            bool reduire = _relevesCommitOrange >= Seuils.RELEVES_CONFIRMATION && DateTime.Now >= _prochaineReduction;
-            // En création, on dégonfle dès le seuil orange : la tâche lourde va encore grossir.
-            bool ramBasse = _profil == PROFIL_CREATION
-                ? etat.PourcentDisponible < Seuils.RamOrange
-                : _relevesRamBasse >= Seuils.RELEVES_CONFIRMATION;
-            bool degonfler = (ramBasse || chuteRapide)
+            // La priorité mémoire ne joue que sur la RAM physique : on ne l'abaisse que si la RAM
+            // libre manque vraiment, jamais sur la seule mémoire engagée (correctif 0.8.1 : abaissée
+            // à 70 % d'engagé avec 57 % de RAM libre, elle ne servait à rien et causait de la latence).
+            bool reduire = _relevesRamOrange >= Seuils.RELEVES_CONFIRMATION && DateTime.Now >= _prochaineReduction;
+            bool degonfler = (_relevesRamBasse >= Seuils.RELEVES_CONFIRMATION || chuteRapide)
                 && DateTime.Now >= _prochainDegonflage && groupes.Any(EstADegonfler);
             bool fermer = (_relevesCommitRouge >= Seuils.RELEVES_CONFIRMATION || monteeRapide) && FermetureEnvisageable(groupes);
             if (!reduire && !degonfler && !fermer) return;
@@ -203,8 +245,9 @@ namespace RamWatch
             foreach (int pid in _prioriteReduite.Keys.ToList())
                 Actions.ChangerPrioriteMemoire(pid, Natif.MEMORY_PRIORITY_NORMAL);
             _prioriteReduite.Clear();
+            NoterPriorites();
             if (_avis != null) { _avis.Abandonner(); _avis = null; }
-            _relevesCommitOrange = _relevesCommitRouge = _relevesCommitCritique = _relevesRamBasse = 0;
+            _relevesCommitRouge = _relevesCommitCritique = _relevesRamBasse = _relevesRamOrange = 0;
             _relevesMontee = _relevesChute = 0;
             _anticipation.Enregistrer(); // ce qui est appris survit à l'arrêt de RamWatch
         }
@@ -212,7 +255,7 @@ namespace RamWatch
         private void CompterReleves(EtatMemoire etat)
         {
             int commit = etat.PourcentCommit;
-            _relevesCommitOrange = commit >= Seuils.CommitOrange ? _relevesCommitOrange + 1 : 0;
+            _relevesRamOrange = etat.PourcentDisponible < Seuils.RamOrange ? _relevesRamOrange + 1 : 0;
             _relevesCommitRouge = commit >= Seuils.CommitRouge ? _relevesCommitRouge + 1 : 0;
             _relevesCommitCritique = commit >= Seuils.CommitCritique ? _relevesCommitCritique + 1 : 0;
             _relevesRamBasse = etat.PourcentDisponible < Seuils.RamRouge ? _relevesRamBasse + 1 : 0;
@@ -281,22 +324,28 @@ namespace RamWatch
         private void ReduirePriorites(List<GroupeProcessus> groupes)
         {
             List<string> nouveaux = new List<string>();
+            bool toucheFichier = false;
             foreach (GroupeProcessus g in groupes)
             {
-                if (g.Protection != null || g.Inactivite.TotalMinutes < ACTIVITE_RECENTE_MIN) continue;
+                // Inactive depuis le délai d'inactivité (15 min par défaut), pas une minute : une appli en
+                // pause (ffmpeg entre deux passes, un onglet qu'on va rouvrir) relisait tout sur le disque.
+                if (g.Protection != null || !EstInactif(g)) continue;
                 if (g.PriveeOctets < Seuils.TAILLE_MIN_PRIORITE_OCTETS || Protections.EstComposantWindows(g)) continue;
                 bool aChange = false;
                 foreach (int pid in g.Ids)
                 {
                     if (_prioriteReduite.ContainsKey(pid)) continue;
-                    if (!Actions.ChangerPrioriteMemoire(pid, Natif.MEMORY_PRIORITY_LOW)) continue;
+                    // Un seul cran sous la normale : « basse » faisait évincer ses pages en premier, trop tôt.
+                    if (!Actions.ChangerPrioriteMemoire(pid, Natif.MEMORY_PRIORITY_BELOW_NORMAL)) continue;
                     _prioriteReduite[pid] = g.Nom;
                     aChange = true;
                 }
                 // Une ligne par appli et par session : ses processus naissent et meurent sans cesse,
                 // et une ligne à chaque fois noyait les vraies actions dans le journal.
                 if (aChange && _prioriteAnnoncee.Add(g.Nom)) nouveaux.Add(g.Libelle);
+                if (aChange) toucheFichier = true;
             }
+            if (toucheFichier) NoterPriorites();
             if (nouveaux.Count == 1) Journal.Ecrire("Priorité", nouveaux[0], "priorité mémoire abaissée");
             else if (nouveaux.Count > 1)
                 Journal.Ecrire("Priorité", nouveaux.Count + " applis inactives", "priorité mémoire abaissée ("
@@ -312,12 +361,14 @@ namespace RamWatch
             string premierPlan = SuiviProcessus.NomPremierPlan();
             if (premierPlan != null) actifs.Add(premierPlan);
 
+            int avant = _prioriteReduite.Count;
             foreach (KeyValuePair<int, string> entree in _prioriteReduite.ToList())
             {
                 if (!actifs.Contains(entree.Value)) continue;
                 Actions.ChangerPrioriteMemoire(entree.Key, Natif.MEMORY_PRIORITY_NORMAL);
                 _prioriteReduite.Remove(entree.Key);
             }
+            if (_prioriteReduite.Count != avant) NoterPriorites();
         }
 
         // --- RAM basse : dégonfler ---------------------------------------------
@@ -344,6 +395,10 @@ namespace RamWatch
             List<string> inutiles = new List<string>();
             long total = 0;
             EtatMemoire apres = null;
+            // Trois au plus par passe en temps normal ; la préparation d'une grosse tâche vise une
+            // taille précise et va jusqu'au bout de la liste si besoin.
+            if (objectifDisponibleOctets <= 0 && cibles.Count > MAX_DEGONFLAGES_PAR_PASSE)
+                cibles = cibles.Take(MAX_DEGONFLAGES_PAR_PASSE).ToList();
             foreach (GroupeProcessus g in cibles)
             {
                 long libere = Actions.Degonfler(g);
@@ -381,7 +436,9 @@ namespace RamWatch
             if (_redegonflagePasAvant.TryGetValue(g.Nom, out pasAvant) && DateTime.Now < pasAvant) return false;
             // Une appli pilotée se libère par son API : la dégonfler enverrait ses données dans le fichier d'échange.
             if (_pilotes.Gere(g)) return false;
-            return EstInactif(g) && g.PriveeOctets >= Seuils.TAILLE_MIN_DEGONFLAGE_OCTETS
+            // Une heure d'inactivité au moins : une appli dégonflée qu'on rouvre aussitôt relit tout
+            // sur le disque, et c'est cette relecture qui donnait l'impression que RamWatch fait ramer.
+            return g.Inactivite.TotalMinutes >= DEGONFLAGE_INACTIVITE_MIN && g.PriveeOctets >= Seuils.TAILLE_MIN_DEGONFLAGE_OCTETS
                 && !_reglages.EstJamais(g.Nom) && !Protections.EstComposantWindows(g);
         }
 
@@ -406,7 +463,7 @@ namespace RamWatch
             if (profil == _profil) return;
             _profil = profil;
             Journal.Ecrire("Profil", profil, profil == PROFIL_JEU ? "un jeu est en cours"
-                : profil == PROFIL_CREATION ? (raison ?? "tâche lourde en cours") + " : dégonflage dès le seuil orange"
+                : profil == PROFIL_CREATION ? (raison ?? "tâche lourde en cours") + " : elle est protégée"
                 : "retour au fonctionnement habituel");
         }
 

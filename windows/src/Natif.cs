@@ -159,6 +159,7 @@ namespace RamWatch
         public static extern bool GetProcessMemoryInfo(IntPtr processus, out PROCESS_MEMORY_COUNTERS_EX compteurs, uint taille);
         public const int PROCESS_MEMORY_PRIORITY = 0;   // classe ProcessMemoryPriority
         public const uint MEMORY_PRIORITY_LOW = 2;
+        public const uint MEMORY_PRIORITY_BELOW_NORMAL = 4; // un cran sous la normale (cinq crans de 1 à 5)
         public const uint MEMORY_PRIORITY_NORMAL = 5;
 
         // État renvoyé par SHQueryUserNotificationState quand une appli occupe tout l'écran.

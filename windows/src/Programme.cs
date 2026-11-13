@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.8.0";
+        public const string VERSION = "0.8.1";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
