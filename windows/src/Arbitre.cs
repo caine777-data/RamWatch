@@ -5,7 +5,8 @@
 // - mémoire engagée haute (risque de plantage) : fermer l'appli la plus sacrifiable.
 // En prévention, dès 70 % de mémoire engagée, la priorité mémoire des applis
 // inactives est abaissée, puis rétablie dès qu'elles redeviennent actives.
-// Avant tout, ComfyUI au repos décharge ses modèles par son API (PiloteComfyUI).
+// Avant tout, les applis pilotées au repos rendent leur mémoire par leur propre mécanisme
+// (Pilotes.cs : ComfyUI, Ollama, démons Gradle et Kotlin).
 //
 // Règles de sûreté : pas de fermeture forcée sauf pour un lanceur sans fenêtre, jamais d'appli protégée
 // (Protections), une seule fermeture à la fois avec une nouvelle mesure entre deux,
@@ -34,11 +35,10 @@ namespace RamWatch
         // une ligne de journal par épisode noyait le reste. Au plus une toutes les 10 min.
         private const int ANTICIPATION_JOURNAL_MIN = 10;
         private const int NB_NOMS_JOURNAL = 3; // au-delà, « et 4 autres » : une ligne doit rester lisible
-        // ComfyUI portable tourne dans le python.exe qu'il embarque : son groupe porte ce nom.
-        private const string NOM_PROCESSUS_COMFYUI = "python";
-        private const int MESURE_LIBERATION_S = 20;    // déchargement et ramasse-miettes de ComfyUI terminés
-        // Au-delà de 1 Go repris depuis la libération, les modèles ont été rechargés : on pourra relibérer.
-        private const long RECHARGEMENT_COMFYUI_OCTETS = 1024L * 1024 * 1024;
+        private const string PROFIL_JEU = "Jeu", PROFIL_CREATION = "Création", PROFIL_BUREAU = "Bureau";
+        // Une appli de création alterne calcul et pauses : on ne quitte le profil qu'après 5 min de calme,
+        // sinon il changerait toutes les minutes et noierait le journal.
+        private const int SORTIE_CREATION_MIN = 5;
         private const int VERIFICATION_S = 10;
         private const double BONUS_LANCEUR = 3;
         private const double ACTIVITE_RECENTE_MIN = 1;
@@ -68,11 +68,11 @@ namespace RamWatch
         // Applis qui ont refusé de se fermer malgré la demande : on ne les repropose plus
         // jusqu'au prochain démarrage de RamWatch (RazerAppEngine, deux refus le 2026-11-12).
         private readonly HashSet<string> _resistantes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly PiloteComfyUI _comfy = new PiloteComfyUI();
-        private bool _comfyLibere;                       // modèles déchargés et pas rechargés depuis
-        private long _comfyAvantOctets, _comfyApresOctets;
-        private DateTime _comfyMesure = DateTime.MaxValue; // quand mesurer la mémoire rendue
-        private DateTime _comfyRepriseVue = DateTime.MinValue; // modèles rechargés constatés
+        private readonly GestionPilotes _pilotes = new GestionPilotes(new PiloteComfyUI(), new PiloteOllama(), new PiloteDemons());
+        private readonly Anticipation _anticipation = new Anticipation();
+        // Profil courant (cahier § 5.9) : « Jeu », « Création » ou « Bureau », noté au journal à chaque changement.
+        private string _profil = PROFIL_BUREAU;
+        private DateTime _derniereCreation = DateTime.MinValue;
         private readonly Dictionary<int, string> _prioriteReduite = new Dictionary<int, string>();
         private readonly List<Verification> _verifications = new List<Verification>();
         private readonly List<string> _fermesPendantJeu = new List<string>();
@@ -104,6 +104,8 @@ namespace RamWatch
         /// groupesFrais : la liste des processus vient d'être relevée.</summary>
         public void Surveiller(EtatMemoire etat, List<GroupeProcessus> groupes, bool groupesFrais, bool modeAuto)
         {
+            // L'apprentissage tourne même mode automatique coupé : il ne fait qu'observer.
+            if (groupesFrais) _anticipation.Suivre(groupes);
             if (modeAuto) Evaluer(etat, groupes, groupesFrais);
             else TraiterVerifications();
 
@@ -118,30 +120,41 @@ namespace RamWatch
             CompterReleves(etat);
             TraiterVerifications();
             RetablirPrioritesActives(groupes);
-            SuivreComfyUI(groupes, groupesFrais);
-            if (!groupesFrais || (!EstTendu(etat) && !AttendUnePartie)) return;
+            _pilotes.Suivre(groupes, groupesFrais);
+            if (!groupesFrais) return;
 
             bool jeu = Protections.JeuEnCours(groupes);
             if (_jeuEnCours && !jeu) ResumerPartie();
             _jeuEnCours = jeu;
+            ChoisirProfil(groupes);
+            // Une grosse tâche connue démarre : on prépare la place avant le pic, même mémoire détendue.
+            foreach (GroupeProcessus lance in _anticipation.Lancements) Preparer(lance, groupes);
+
+            if (!EstTendu(etat) && !AttendUnePartie) return;
 
             bool monteeRapide = MonteeRapide(), chuteRapide = ChuteRapide();
             SignalerAnticipation(etat, monteeRapide || chuteRapide);
 
-            // Premier levier : ComfyUI au repos rend ses modèles sans rien fermer ni gêner personne.
-            if (ComfyUIALiberer(groupes)) LibererComfyUI(groupes);
+            // Premier levier : les applis pilotées au repos rendent leur mémoire sans rien fermer
+            // ni gêner personne (modèles d'IA déchargés, démons de compilation arrêtés).
+            _pilotes.LibererAuRepos(groupes);
 
             // Ce qu'il y a à faire, décidé sur des critères peu coûteux. Les protections (son,
             // fenêtres, environ 150 ms) ne sont lues que si une action est réellement envisagée :
             // les lire à chaque relevé occupait 16 % d'un cœur sur un PC toujours au-dessus de 70 %.
             bool reduire = _relevesCommitOrange >= Seuils.RELEVES_CONFIRMATION && DateTime.Now >= _prochaineReduction;
-            bool degonfler = (_relevesRamBasse >= Seuils.RELEVES_CONFIRMATION || chuteRapide)
+            // En création, on dégonfle dès le seuil orange : la tâche lourde va encore grossir.
+            bool ramBasse = _profil == PROFIL_CREATION
+                ? etat.PourcentDisponible < Seuils.RamOrange
+                : _relevesRamBasse >= Seuils.RELEVES_CONFIRMATION;
+            bool degonfler = (ramBasse || chuteRapide)
                 && DateTime.Now >= _prochainDegonflage && groupes.Any(EstADegonfler);
             bool fermer = (_relevesCommitRouge >= Seuils.RELEVES_CONFIRMATION || monteeRapide) && FermetureEnvisageable(groupes);
             if (!reduire && !degonfler && !fermer) return;
 
             Protections.Analyser(groupes, _reglages);
-            ProtegerComfyUI(groupes);
+            _pilotes.Proteger(groupes);
+            ProtegerGrossesTaches(groupes);
             if (reduire)
             {
                 ReduirePriorites(groupes);
@@ -193,6 +206,7 @@ namespace RamWatch
             if (_avis != null) { _avis.Abandonner(); _avis = null; }
             _relevesCommitOrange = _relevesCommitRouge = _relevesCommitCritique = _relevesRamBasse = 0;
             _relevesMontee = _relevesChute = 0;
+            _anticipation.Enregistrer(); // ce qui est appris survit à l'arrêt de RamWatch
         }
 
         private void CompterReleves(EtatMemoire etat)
@@ -308,7 +322,9 @@ namespace RamWatch
 
         // --- RAM basse : dégonfler ---------------------------------------------
 
-        private void Degonfler(List<GroupeProcessus> groupes)
+        // objectifDisponibleOctets : RAM libre visée (préparation d'une grosse tâche) ;
+        // 0 = s'arrêter dès que la RAM disponible repasse au-dessus du seuil orange.
+        private void Degonfler(List<GroupeProcessus> groupes, long objectifDisponibleOctets = 0)
         {
             List<GroupeProcessus> cibles = groupes
                 .Where(g => g.Protection == null && EstADegonfler(g))
@@ -337,7 +353,10 @@ namespace RamWatch
                 if (utile) details.Add(g.Libelle + " " + Format.Go(libere));
                 else inutiles.Add(g.Libelle);
                 apres = EtatMemoire.Lire();
-                if (apres.PourcentDisponible >= Seuils.RamOrange) break;
+                bool assez = objectifDisponibleOctets > 0
+                    ? apres.DisponibleOctets >= objectifDisponibleOctets
+                    : apres.PourcentDisponible >= Seuils.RamOrange;
+                if (assez) break;
             }
             JournaliserDegonflage(details, inutiles, total, apres);
         }
@@ -352,6 +371,7 @@ namespace RamWatch
             if (details.Count > 0) texte += " (" + Format.Enumeration(details, NB_NOMS_JOURNAL) + ")";
             if (inutiles.Count > 0) texte += " ; trop peu, pas d'essai avant 2 h : " + Format.Enumeration(inutiles, NB_NOMS_JOURNAL);
             Journal.Ecrire("Dégonflé", nombre + (nombre > 1 ? " applis" : " appli"), texte);
+            Historique.Gain("Dégonflage", nombre + (nombre > 1 ? " applis" : " appli"), total, false); // temporaire : l'appli reprend sa RAM
         }
 
         // Critères peu coûteux (sans les protections) : utilisable avant Protections.Analyser.
@@ -359,71 +379,57 @@ namespace RamWatch
         {
             DateTime pasAvant;
             if (_redegonflagePasAvant.TryGetValue(g.Nom, out pasAvant) && DateTime.Now < pasAvant) return false;
-            // ComfyUI se libère par son API : le dégonfler enverrait ses modèles dans le fichier d'échange.
-            if (_comfy.EstPresent && EstComfyUI(g)) return false;
+            // Une appli pilotée se libère par son API : la dégonfler enverrait ses données dans le fichier d'échange.
+            if (_pilotes.Gere(g)) return false;
             return EstInactif(g) && g.PriveeOctets >= Seuils.TAILLE_MIN_DEGONFLAGE_OCTETS
                 && !_reglages.EstJamais(g.Nom) && !Protections.EstComposantWindows(g);
         }
 
-        // --- ComfyUI : décharger les modèles au repos --------------------------
+        // --- Anticipation : profils et grosses tâches ---------------------------
 
-        private static bool EstComfyUI(GroupeProcessus g)
+        // Jeu : un jeu tourne. Création : une appli pilotée travaille, ou une grosse tâche connue
+        // est active. Bureau : le reste. On reste en Création 5 min après le dernier signe d'activité.
+        private void ChoisirProfil(List<GroupeProcessus> groupes)
         {
-            return string.Equals(g.Nom, NOM_PROCESSUS_COMFYUI, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static long OctetsComfyUI(List<GroupeProcessus> groupes)
-        {
-            GroupeProcessus g = groupes.FirstOrDefault(EstComfyUI);
-            return g == null ? 0 : g.PriveeOctets;
-        }
-
-        // À chaque relevé : interroger ComfyUI, repérer un rechargement des modèles, et noter au
-        // journal la mémoire réellement rendue une fois le déchargement terminé.
-        private void SuivreComfyUI(List<GroupeProcessus> groupes, bool groupesFrais)
-        {
-            _comfy.Actualiser();
-            if (!groupesFrais) return;
-
-            // Modèles rechargés : une génération a eu lieu, même si l'interrogation (toutes les 15 s)
-            // ne l'a pas vue passer. Elle compte comme une activité, sinon on relibérerait aussitôt.
-            if (_comfyLibere && (_comfy.EstOccupe || OctetsComfyUI(groupes) > _comfyApresOctets + RECHARGEMENT_COMFYUI_OCTETS))
+            string raison = null;
+            if (_pilotes.Travailleur != null) raison = _pilotes.Travailleur + " travaille";
+            else
             {
-                _comfyLibere = false;
-                _comfyRepriseVue = DateTime.Now;
+                GroupeProcessus lourde = groupes.FirstOrDefault(g => _anticipation.EstGrosseTache(g.Nom) && g.Inactivite.TotalMinutes < ACTIVITE_RECENTE_MIN);
+                if (lourde != null) raison = lourde.Libelle + " travaille";
             }
+            if (raison != null) _derniereCreation = DateTime.Now;
 
-            if (DateTime.Now < _comfyMesure) return;
-            _comfyMesure = DateTime.MaxValue;
-            _comfyApresOctets = OctetsComfyUI(groupes);
-            Journal.Ecrire("Libéré", "ComfyUI", Format.Go(Math.Max(0, _comfyAvantOctets - _comfyApresOctets))
-                + " rendus, modèles déchargés après " + Seuils.InactiviteMin + " min sans génération");
+            string profil = _jeuEnCours ? PROFIL_JEU
+                : (DateTime.Now - _derniereCreation).TotalMinutes < SORTIE_CREATION_MIN ? PROFIL_CREATION
+                : PROFIL_BUREAU;
+            if (profil == _profil) return;
+            _profil = profil;
+            Journal.Ecrire("Profil", profil, profil == PROFIL_JEU ? "un jeu est en cours"
+                : profil == PROFIL_CREATION ? (raison ?? "tâche lourde en cours") + " : dégonflage dès le seuil orange"
+                : "retour au fonctionnement habituel");
         }
 
-        // Au repos depuis le délai d'inactivité (aucune génération vue, processeur calme), assez
-        // gros pour que ça compte, et pas déjà déchargé depuis sa dernière génération.
-        private bool ComfyUIALiberer(List<GroupeProcessus> groupes)
+        // Une grosse tâche active compte comme protégée, comme un jeu.
+        private void ProtegerGrossesTaches(List<GroupeProcessus> groupes)
         {
-            if (!_comfy.EstPresent || _comfy.EstOccupe || _comfyLibere) return false;
-            DateTime derniereActivite = _comfy.DerniereActivite > _comfyRepriseVue ? _comfy.DerniereActivite : _comfyRepriseVue;
-            if ((DateTime.Now - derniereActivite).TotalMinutes < Seuils.InactiviteMin) return false;
-            GroupeProcessus g = groupes.FirstOrDefault(EstComfyUI);
-            return g != null && EstInactif(g) && g.PriveeOctets >= Seuils.TAILLE_MIN_FERMETURE_OCTETS;
+            foreach (GroupeProcessus g in groupes.Where(g => _anticipation.EstGrosseTache(g.Nom) && g.Inactivite.TotalMinutes < ACTIVITE_RECENTE_MIN))
+                g.Protection = "tâche lourde en cours";
         }
 
-        private void LibererComfyUI(List<GroupeProcessus> groupes)
+        // Une grosse tâche connue vient de démarrer : on fait la place qu'elle prend d'habitude,
+        // avant qu'elle ne la prenne. Les pilotes au repos d'abord (gain durable), puis le dégonflage.
+        private void Preparer(GroupeProcessus lance, List<GroupeProcessus> groupes)
         {
-            _comfy.Liberer();
-            _comfyLibere = true;
-            _comfyAvantOctets = OctetsComfyUI(groupes);
-            _comfyMesure = DateTime.Now.AddSeconds(MESURE_LIBERATION_S);
-        }
-
-        // Une génération en cours : ComfyUI compte comme un jeu, on n'y touche pas.
-        private void ProtegerComfyUI(List<GroupeProcessus> groupes)
-        {
-            if (!_comfy.EstOccupe) return;
-            foreach (GroupeProcessus g in groupes.Where(EstComfyUI)) g.Protection = "ComfyUI génère des images";
+            long attendu = _anticipation.TailleAttendue(lance.Nom);
+            Protections.Analyser(groupes, _reglages);
+            _pilotes.Proteger(groupes);
+            lance.Protection = "vient de démarrer";
+            _pilotes.LibererAuRepos(groupes);
+            _prochainDegonflage = DateTime.MinValue;
+            Degonfler(groupes, attendu);
+            Journal.Ecrire("Préparation", lance.Libelle, "grosse tâche qui prend d'habitude " + Format.Go(attendu)
+                + " : place préparée, " + Format.Go(EtatMemoire.Lire().DisponibleOctets) + " de RAM disponible");
         }
 
         // --- Mémoire engagée haute : fermer ------------------------------------
@@ -553,6 +559,7 @@ namespace RamWatch
                 if (Actions.CompterVivants(v.Groupe) == 0)
                 {
                     Journal.Ecrire("Fermé", v.Groupe.Libelle, Format.Go(v.Groupe.PriveeOctets) + " libérés");
+                    Historique.Gain("Fermeture", v.Groupe.Libelle, v.Groupe.PriveeOctets, true);
                     if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
                     continue;
                 }
@@ -564,6 +571,7 @@ namespace RamWatch
                     Actions.Forcer(v.Groupe);
                     Journal.Ecrire("Fermé", v.Groupe.Libelle, Format.Go(v.Groupe.PriveeOctets)
                         + " libérés, il se cachait près de l'horloge : fermeture complète");
+                    Historique.Gain("Fermeture", v.Groupe.Libelle, v.Groupe.PriveeOctets, true);
                     if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
                     continue;
                 }
@@ -574,6 +582,7 @@ namespace RamWatch
                     Actions.Forcer(v.Groupe);
                     Journal.Ecrire("Forcé", v.Groupe.Libelle, Format.Go(v.Groupe.PriveeOctets)
                         + " libérés, lanceur qui refusait de se fermer");
+                    Historique.Gain("Fermeture", v.Groupe.Libelle, v.Groupe.PriveeOctets, true);
                     if (!_jeuEnCours) _notifier(v.Groupe.Libelle + " a été fermé : " + Format.Go(v.Groupe.PriveeOctets) + " libérés.");
                     continue;
                 }
@@ -589,17 +598,35 @@ namespace RamWatch
         {
             if (_avis != null || Protections.PleinEcran()) return;
             Fuite fuite = _detecteur.Fuites(groupes).FirstOrDefault(f => !FuiteIgnoree(f.Groupe.Nom));
-            if (fuite == null) return;
+            if (fuite != null)
+            {
+                Journal.Ecrire("Fuite", fuite.Groupe.Libelle, "+" + Format.Go(fuite.CroissanceOctets) + " en " + Format.Duree(fuite.Duree));
+                MontrerRedemarrage(fuite.Groupe, Avis.Fuite(fuite.Groupe, fuite.CroissanceOctets, fuite.Duree));
+                return;
+            }
 
-            GroupeProcessus g = fuite.Groupe;
-            Journal.Ecrire("Fuite", g.Libelle, "+" + Format.Go(fuite.CroissanceOctets) + " en " + Format.Duree(fuite.Duree));
-            _avis = Avis.Fuite(g, fuite.CroissanceOctets, fuite.Duree);
+            // Pas de fuite lente, mais une appli bien plus grosse que d'habitude sur ce PC (taille apprise).
+            List<long> habituel;
+            List<GroupeProcessus> inhabituelles = _anticipation.Inhabituelles(groupes, out habituel);
+            for (int i = 0; i < inhabituelles.Count; i++)
+            {
+                GroupeProcessus g = inhabituelles[i];
+                if (FuiteIgnoree(g.Nom)) continue; // « Ignorer » vaut pour 24 h, fuite ou taille inhabituelle
+                Journal.Ecrire("Inhabituel", g.Libelle, Format.Go(g.PriveeOctets) + ", d'habitude " + Format.Go(habituel[i]));
+                MontrerRedemarrage(g, Avis.Inhabituel(g, habituel[i]));
+                return;
+            }
+        }
+
+        private void MontrerRedemarrage(GroupeProcessus g, Avis avis)
+        {
+            _avis = avis;
             _avis.Termine += delegate(ReponseAvis reponse)
             {
                 _avis = null;
                 if (reponse == ReponseAvis.Redemarrer) { Redemarrer(g); return; }
                 _fuitesIgnorees[g.Nom] = DateTime.Now.AddHours(OUBLI_FUITE_H);
-                Journal.Ecrire("Ignoré", g.Libelle, "fuite non traitée, rappel dans " + OUBLI_FUITE_H + " h au plus tôt");
+                Journal.Ecrire("Ignoré", g.Libelle, "pas redémarré, rappel dans " + OUBLI_FUITE_H + " h au plus tôt");
             };
             _avis.Afficher();
         }
@@ -637,6 +664,7 @@ namespace RamWatch
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(g.Chemin) { UseShellExecute = true });
                 Journal.Ecrire("Redémarré", g.Libelle, Format.Go(g.PriveeOctets) + " rendus");
+                Historique.Gain("Redémarrage", g.Libelle, g.PriveeOctets, true);
                 _notifier(g.Libelle + " a été redémarré : " + Format.Go(g.PriveeOctets) + " rendus.");
             }
             catch (System.ComponentModel.Win32Exception ex)

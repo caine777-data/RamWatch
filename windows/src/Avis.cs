@@ -81,6 +81,21 @@ namespace RamWatch
                 });
         }
 
+        /// <summary>Appli bien plus grosse que sa taille habituelle sur ce PC (Anticipation) :
+        /// mêmes choix que pour une fuite, Redémarrer ou Ignorer.</summary>
+        public static Avis Inhabituel(GroupeProcessus g, long habituelOctets)
+        {
+            string libelle = g.Libelle;
+            string texte = libelle + " occupe " + Format.Go(g.PriveeOctets) + ", alors qu'il tourne d'habitude autour de "
+                + Format.Go(habituelOctets) + " sur ce PC. Le redémarrer rend la différence ; il pourra vous proposer d'enregistrer.";
+            return new Avis(delegate(int s) { return libelle + " occupe plus que d'habitude"; }, texte, DELAI_FUITE_S,
+                ReponseAvis.SansReponse, false, new List<Choix>
+                {
+                    new Choix { Texte = "Redémarrer", Reponse = ReponseAvis.Redemarrer, Principal = true },
+                    new Choix { Texte = "Ignorer", Reponse = ReponseAvis.Ignorer }
+                });
+        }
+
         private Avis(Func<int, string> titre, string texte, int delaiS, ReponseAvis reponseAuDelai,
             bool afficheDecompte, List<Choix> choix)
         {

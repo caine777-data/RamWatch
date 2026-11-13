@@ -63,6 +63,8 @@ namespace RamWatch
         private readonly Reglages _reglages;
         private readonly Action _basculerModeAuto;
         private readonly Action _ouvrirReglages;
+        /// <summary>Ouvre la fenêtre Bilan ; sans valeur (tests), le bouton n'apparaît pas.</summary>
+        public Action OuvrirBilan;
         private readonly System.Windows.Forms.Timer _animation = new System.Windows.Forms.Timer { Interval = IMAGE_MS };
         private readonly Dictionary<string, EtatLigne> _etats = new Dictionary<string, EtatLigne>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _retires = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -192,6 +194,8 @@ namespace RamWatch
             AjouterBoutonIcone(Glyphes.Reglages, "Réglages", droite - S(30), yRangee, delegate { Hide(); _ouvrirReglages(); });
             AjouterBoutonIcone(_vueJournal ? Glyphes.Retour : Glyphes.Journal, _vueJournal ? "Revenir aux applis" : "Dernières actions",
                 droite - S(66), yRangee, BasculerJournal);
+            if (OuvrirBilan != null)
+                AjouterBoutonIcone(Glyphes.Bilan, "Bilan de la journée", droite - S(102), yRangee, delegate { Hide(); OuvrirBilan(); });
 
             PlacerEnBasADroite(LARGEUR, yRangee + S(30) + S(14));
         }
@@ -442,6 +446,7 @@ namespace RamWatch
             if (Actions.CompterVivants(etat.Groupe) == 0)
             {
                 Journal.Ecrire("Fermé", etat.Groupe.Libelle, Format.Go(etat.Groupe.PriveeOctets) + " libérés");
+                Historique.Gain("Fermeture", etat.Groupe.Libelle, etat.Groupe.PriveeOctets, true);
                 Terminer(etat, Mode.Ferme, "Fermé · " + Format.Go(etat.Groupe.PriveeOctets) + " libérés", DUREE_AVANT_RETRAIT_MS);
                 RelireMemoire();
                 ProposerAutorisation(etat.Groupe);
@@ -454,6 +459,7 @@ namespace RamWatch
                 Actions.Forcer(etat.Groupe);
                 Journal.Ecrire("Fermé", etat.Groupe.Libelle, Format.Go(etat.Groupe.PriveeOctets)
                     + " libérés, il se cachait près de l'horloge : fermeture complète");
+                Historique.Gain("Fermeture", etat.Groupe.Libelle, etat.Groupe.PriveeOctets, true);
                 Terminer(etat, Mode.Ferme, "Fermé complètement · " + Format.Go(etat.Groupe.PriveeOctets), DUREE_AVANT_RETRAIT_MS);
                 RelireMemoire();
                 ProposerAutorisation(etat.Groupe);
@@ -538,6 +544,7 @@ namespace RamWatch
                 return;
             }
             Journal.Ecrire("Dégonflé", etat.Groupe.Libelle, Format.Go(libere) + " rendus à la RAM, à la main");
+            Historique.Gain("Dégonflage", etat.Groupe.Libelle, libere, false);
             Terminer(etat, Mode.Resultat, "−" + Format.Go(libere) + " de RAM rendus", DUREE_RESULTAT_MS);
             RelireMemoire();
             Disposer();

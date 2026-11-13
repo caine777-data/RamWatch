@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.6.0";
+        public const string VERSION = "0.8.0";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
@@ -59,6 +59,7 @@ namespace RamWatch
         private readonly ToolStripMenuItem _menuAvantDeJouer;
         private FenetreReglages _fenetreReglages;
         private FenetreAPropos _fenetreAPropos;
+        private FenetreBilan _fenetreBilan;
         private EtatMemoire _etat;
         private List<GroupeProcessus> _groupes = new List<GroupeProcessus>();
         private int _nbReleves;
@@ -71,9 +72,11 @@ namespace RamWatch
             _reglages = Reglages.Charger();
             Seuils.Utiliser(_reglages.Seuils);
             Journal.Purger();
+            Historique.Purger();
             _arbitre = new Arbitre(_reglages, Notifier);
             _modeJeu = new ModeJeu(_reglages, Notifier);
             _panneau = new Panneau(Notifier, _reglages, BasculerModeAuto, OuvrirReglages);
+            _panneau.OuvrirBilan = OuvrirBilan;
 
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("Ouvrir le panneau", null, delegate { OuvrirPanneau(); });
@@ -84,6 +87,7 @@ namespace RamWatch
             _menuAvantDeJouer.DropDownItems.Add("…"); // sans élément, la flèche du sous-menu n'apparaît pas
             _menuAvantDeJouer.DropDownOpening += delegate { RemplirAvantDeJouer(); };
             menu.Items.Add(_menuAvantDeJouer);
+            menu.Items.Add("Bilan de la journée", null, delegate { OuvrirBilan(); });
             menu.Items.Add("Réglages", null, delegate { OuvrirReglages(); });
             menu.Items.Add("Journal", null, delegate { Journal.Ouvrir(); });
             menu.Items.Add("À propos de RamWatch", null, delegate { AfficherAPropos(); });
@@ -119,6 +123,7 @@ namespace RamWatch
             bool groupesFrais = _panneau.Visible || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
             if (groupesFrais) _groupes = _suivi.Echantillonner();
 
+            Historique.Mesurer(_etat, _groupes);
             if (_panneau.Visible) _panneau.MettreAJour(_etat, _groupes);
             if (groupesFrais) _modeJeu.Suivre(_groupes);
             _arbitre.Surveiller(_etat, _groupes, groupesFrais, _reglages.ModeAuto);
@@ -220,6 +225,15 @@ namespace RamWatch
                 _fenetreReglages = new FenetreReglages(_reglages, DefinirModeAuto, delegate { return _groupes; });
             _fenetreReglages.Show();
             _fenetreReglages.Activate();
+        }
+
+        private void OuvrirBilan()
+        {
+            if (_fenetreBilan == null || _fenetreBilan.IsDisposed)
+                _fenetreBilan = new FenetreBilan(delegate { return _groupes; }, delegate { return _etat; });
+            else _fenetreBilan.Actualiser();
+            _fenetreBilan.Show();
+            _fenetreBilan.Activate();
         }
 
         private void AfficherAPropos()

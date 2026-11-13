@@ -152,6 +152,21 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 - Une seule libération par période de repos : il faut une génération (ou des modèles rechargés) avant la suivante.
 - Pendant une génération, ComfyUI est protégé comme un jeu. Il n'est jamais dégonflé, ce qui enverrait ses modèles dans le fichier d'échange.
 - Le journal note la mémoire réellement rendue, mesurée 20 s après.
+- **Ollama** (0.7.0) : modèles listés par `GET /api/ps` sur le port 11434, déchargés un par un par `POST /api/generate` avec `keep_alive` à 0 (mécanisme documenté par Ollama). Son activité se lit au processeur de ses processus.
+- **Démons Gradle et Kotlin** (0.7.0) : reconnus à la classe principale de leur ligne de commande, jamais au seul nom « java ». Un démon au repos depuis le délai d'inactivité est arrêté sans question : il ne contient aucun travail, la compilation suivante en relance un.
+- **Écartés** : LM Studio (rien pour le tester sur le poste), WSL (l'arrêter couperait Docker ou une session ouverte ; il relève d'un conseil de réglage, `autoMemoryReclaim`, piste 2), serveurs de langage des éditeurs (ils font partie de l'éditeur).
+- Tous les pilotes suivent la même règle (`GestionPilotes`) : mémoire tendue, repos depuis le délai d'inactivité, taille minimale, une libération par période de repos pour les modèles, gain mesuré au journal.
+
+### 5.8 Bilan honnête (depuis la 0.8.0, conception validée par Cédric le 2026-11-13)
+- **Historique** (`historique.csv`, 7 jours) : une mesure par minute (mémoire engagée, RAM disponible, plus grosse appli) et chaque gain. Un gain est **durable** s'il ne revient pas seul (fermeture, redémarrage, pilote) ; le dégonflage est **temporaire** et n'est jamais additionné aux gains durables.
+- **Fenêtre « Bilan de la journée »** (menu de l'icône, bouton du panneau) : trois chiffres (mémoire rendue durablement, pics au-dessus de 90 %, plus gros consommateur), courbe sur 24 h (mémoire engagée, RAM libre, seuils, gains, les trois plus hauts pics nommés), puis les conseils.
+- **Conseils**, seulement s'ils sont vrais sur ce PC : ajouter de la RAM (90 % dépassés au moins 3 jours sur 7), fichier d'échange absent ou plus petit que la RAM, nettoyeur de mémoire en cours (Ashampoo, Mem Reduct, Wise…), appli lancée au démarrage de plus de 300 Mo inutilisée depuis 2 h, WSL sans `autoMemoryReclaim`. RamWatch explique, ne modifie rien.
+
+### 5.9 Anticipation (depuis la 0.8.0, conception validée par Cédric le 2026-11-13)
+- **Grosses tâches** : une appli qui atteint 6 Go dans les 10 min suivant son lancement, trois fois, est retenue (un lancement léger lui retire un point). À son lancement suivant, en mode automatique, RamWatch prépare la place : pilotes au repos libérés, puis applis inactives dégonflées jusqu'à la taille qu'elle prend d'habitude.
+- **Profils** : « Jeu » (jeu en cours), « Création » (une appli pilotée ou une grosse tâche travaille ; on y reste 5 min après la dernière activité) et « Bureau ». En Création, la grosse tâche est protégée et le dégonflage commence dès le seuil orange. Chaque changement de profil est noté au journal.
+- **Taille habituelle** : moyenne lissée de chaque appli d'au moins 300 Mo (une mesure toutes les 5 min, demi-vie d'un jour). Après un jour d'observation, une appli au-delà du double plus 1 Go reçoit un avis « occupe plus que d'habitude » (Redémarrer ou Ignorer 24 h).
+- Ce qui est appris est gardé dans `apprentissage.json` (enregistré toutes les 30 min et à l'arrêt).
 
 ## 6. Réglages
 

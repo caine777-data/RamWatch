@@ -46,7 +46,9 @@ RamWatch/
   - `Avis.cs` : question et préavis ;
   - `ModeJeu.cs` : fermer avant de jouer, relancer après ;
   - `DetecteurFuites.cs` : croissance sur 2 h ;
-  - `PiloteComfyUI.cs` : décharge les modèles de ComfyUI au repos par son API ;
+  - `Pilotes.cs`, `PiloteComfyUI.cs`, `PiloteOllama.cs`, `PiloteDemons.cs` : applis pilotées (§ 5.7) ;
+  - `Historique.cs`, `Conseils.cs`, `FenetreBilan.cs` : bilan honnête (§ 5.8) ;
+  - `Anticipation.cs` : grosses tâches, profils, taille habituelle (§ 5.9) ;
   - `Panneau.cs`, `FenetreVolante.cs` (base commune du dessin), `Reglages.cs`, `Journal.cs`, `Format.cs`, `IconeAnneau.cs` (pastille), `Theme.cs`, `Natif.cs`.
 - Données : `%APPDATA%\RamWatch\reglages.json` et `journal.txt`.
 - Vérification sans clic : charger l'exe par réflexion depuis PowerShell 5.1 lancé en `-STA` (types internes, `BindingFlags NonPublic`). On peut fabriquer un `EtatMemoire` simulé (champs publics) et appeler `Arbitre.Evaluer` deux fois. Pour capturer un panneau non affiché, appeler `OnPaint` sur un `Bitmap`. Un avis affiché se capture avec `PrintWindow`. L'appli de test ne doit pas être au premier plan, sinon elle est protégée. Utiliser la Table des caractères (`charmap`), jamais le Bloc-notes, qui s'ouvre en onglet dans la fenêtre de l'utilisateur.
@@ -122,6 +124,17 @@ RamWatch/
   - Testé contre un faux ComfyUI (`faux_comfyui.py` du dossier temporaire de session, lancé avec le Python embarqué de ComfyUI sur le port 18188) : présence, occupation, une seule demande `/free`, protection pendant une génération, ligne « Libéré ComfyUI : 23,0 Go rendus ». Pas encore vérifié sur le vrai ComfyUI : il était fermé.
   - Pièges : un serveur TCP écrit en PowerShell 5.1 ne se met jamais à écouter sur ce poste (antivirus probable), d'où le serveur Python. Le port 8188 est resté réservé (« Bound ») par le ComfyUI fermé de force. Après un rechargement des modèles, l'interrogation peut ne pas avoir encore vu la génération : le rechargement compte comme une activité, sinon on relibère aussitôt.
   - CPU de RamWatch mesuré à 0,4 % d'un cœur avec le pilote.
+- 2026-11-13 : version 0.8.0 (pas encore publiée), pistes 2 et 3 validées par Cédric (« Oui, les deux », cahier § 5.8 et 5.9).
+  - Nouveaux fichiers : `Historique.cs` (mesures par minute et gains durables ou temporaires), `Conseils.cs`, `FenetreBilan.cs` (dessin à la main ; ouverte par le menu et par un bouton du panneau, glyphe E9D2), `Anticipation.cs` (grosses tâches, taille habituelle, `apprentissage.json`). `Avis.Inhabituel`. Dans `Arbitre` : `ChoisirProfil`, `Preparer`, `ProtegerGrossesTaches`, `MontrerRedemarrage` commun aux fuites et aux tailles inhabituelles ; `Degonfler` accepte une RAM libre visée. La détection de jeu tourne désormais à chaque relevé frais (peu coûteuse).
+  - Testé (`test-08.ps1` du dossier temporaire de session, fichiers redirigés par réflexion, journal sauvegardé puis restauré) : Bilan rendu en image sur un historique synthétique de 24 h (2 pics nommés, trou coupé, gains durables et temporaires séparés) ; grosse tâche reconnue au 3e lancement et préparée au 4e ; taille inhabituelle signalée à 3,5 Go pour 1 Go d'habitude, pas à 2,5 Go ; apprentissage enregistré. Sur le vrai PC, un seul conseil : nettoyeur de mémoire en cours (LiveTuner3 d'Ashampoo).
+  - Pas testé : la préparation réelle par l'Arbitre (dégonflage de vraies applis), le changement de profil en conditions réelles. Le thème clair du Bilan n'a pas été capturé.
+  - L'aperçu du Bilan ne va pas dans le dépôt : il contient le nom de logiciels installés sur le PC de Cédric.
+- 2026-11-12 : version 0.7.0 (pas encore publiée). Cédric a choisi les trois pistes pour démarquer RamWatch : 1 pilotes d'applis, 2 bilan honnête, 3 anticipation. Piste 1 faite.
+  - `Pilotes.cs` : `IPilote`, `ClientLocal` (HTTP local, proxy coupé), `GestionPilotes` (règle commune, gain mesuré). `PiloteComfyUI` réécrit sur ce cadre (exige aussi un processeur calme), `PiloteOllama`, `PiloteDemons` (ligne de commande par `NtQueryInformationProcess` classe 60, processeur par `GetProcessTimes`, mémoire par `GetProcessMemoryInfo`, arrêt par `TerminateProcess`).
+  - Vérifié : compilation, RamWatch démarre (29 Mo) ; reconnaissance des démons sur de faux `java.exe` (3 démons Gradle reconnus, 3 faux Minecraft écartés, rien de libérable avant 15 min de repos).
+  - Pas vérifié : l'arrêt réel d'un démon (refusé par le classificateur de sécurité de Claude Code, à faire avec l'accord de Cédric), Ollama et ComfyUI de bout en bout sous 0.7.0 (le test a bloqué, voir ci-dessous). La logique ComfyUI est celle testée en 0.6.0, déplacée dans `GestionPilotes`.
+  - Piège majeur du poste : Kaspersky retient les nouveaux programmes inconnus au démarrage (1 thread, 0 processeur, impossibles à arrêter) : copies de PowerShell renommées, `TestPilotes.exe` compilé pour le test, et par moments PowerShell 5.1 lui-même, même sur un script d'une ligne. Python : `HTTPServer` appelle `getfqdn` et peut rester « Bound » sans écouter ; le faux serveur saute cet appel. Programme de test C# : `TestPilotes.cs` dans le dossier temporaire de session.
+  - Pistes 2 et 3 : conception à faire valider par Cédric avant d'écrire du code.
   - Mesures du soir pour les pistes suivantes : ComfyUI (python) occupe 25 Go au repos, file vide, lancé avec `--disable-dynamic-vram` ; son API locale a une route `POST /free`. Le fichier d'échange est géré par Windows : la limite de commit est passée de 52,5 à 75,3 Go dans la journée. Standby 1,1 Go seulement : vider la liste d'attente ne servirait à rien. Applis au démarrage : environ 1,2 Go en tout (Razer, Microsoft Lists, OneDrive).
 
 ## Points ouverts

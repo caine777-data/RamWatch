@@ -122,6 +122,41 @@ namespace RamWatch
         public static extern uint GetWindowThreadProcessId(IntPtr fenetre, out uint pid);
 
         public const uint PROCESS_SET_INFORMATION = 0x0200;
+        public const uint PROCESS_TERMINATE = 0x0001;
+
+        // Ligne de commande d'un autre processus avec le seul droit de lecture limité
+        // (ProcessCommandLineInformation, Windows 8.1 et suivants). Le tampon reçoit une
+        // UNICODE_STRING suivie du texte. Bien moins coûteux qu'une requête WMI.
+        public const int PROCESS_COMMAND_LINE_INFORMATION = 60;
+
+        [DllImport("ntdll.dll")]
+        public static extern int NtQueryInformationProcess(IntPtr processus, int classe, IntPtr tampon, int taille, out int tailleRequise);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool GetProcessTimes(IntPtr processus, out long creation, out long fin, out long noyau, out long utilisateur);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool TerminateProcess(IntPtr processus, uint codeSortie);
+
+        // Mémoire d'un seul processus (PrivateUsage = mémoire privée engagée, comme Process.PrivateMemorySize64).
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PROCESS_MEMORY_COUNTERS_EX
+        {
+            public uint cb;
+            public uint PageFaultCount;
+            public UIntPtr PeakWorkingSetSize;
+            public UIntPtr WorkingSetSize;
+            public UIntPtr QuotaPeakPagedPoolUsage;
+            public UIntPtr QuotaPagedPoolUsage;
+            public UIntPtr QuotaPeakNonPagedPoolUsage;
+            public UIntPtr QuotaNonPagedPoolUsage;
+            public UIntPtr PagefileUsage;
+            public UIntPtr PeakPagefileUsage;
+            public UIntPtr PrivateUsage;
+        }
+
+        [DllImport("psapi.dll", SetLastError = true)]
+        public static extern bool GetProcessMemoryInfo(IntPtr processus, out PROCESS_MEMORY_COUNTERS_EX compteurs, uint taille);
         public const int PROCESS_MEMORY_PRIORITY = 0;   // classe ProcessMemoryPriority
         public const uint MEMORY_PRIORITY_LOW = 2;
         public const uint MEMORY_PRIORITY_NORMAL = 5;
