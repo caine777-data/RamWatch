@@ -220,8 +220,6 @@ namespace RamWatch
 
         // --- Dessin ------------------------------------------------------------
 
-        private bool EstSombre { get { return Palette.Fond.GetBrightness() < 0.5f; } }
-
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -352,8 +350,9 @@ namespace RamWatch
         {
             Size taille = TextRenderer.MeasureText(texte, PolicePetite, Size.Empty, TextFormatFlags.NoPadding);
             RectangleF fond = new RectangleF(x - S(6), y - S(2), taille.Width + S(12), taille.Height + S(4));
-            RemplirArrondi(g, EstSombre ? Color.FromArgb(0x0F, 0x6E, 0x56) : Color.FromArgb(0xE1, 0xF5, 0xEE), fond, S(6));
-            Ecrire(g, texte, PolicePetite, EstSombre ? Color.FromArgb(0xE1, 0xF5, 0xEE) : Color.FromArgb(0x08, 0x50, 0x41), x, y);
+            // Pastille de profil de la charte (§ 7) : fond Nuit 700, texte Vert clair.
+            RemplirArrondi(g, Charte.Nuit700, fond, S(6));
+            Ecrire(g, texte, PolicePetite, Charte.VertClair, x, y);
         }
 
         // Arc qui tourne à la place du bouton Dégonfler pendant le travail en arrière-plan.
@@ -398,7 +397,9 @@ namespace RamWatch
             float rayon = S(8);
             float cx = _reglages.ModeAuto ? rail.Right - S(10) : rail.X + S(10);
             using (Brush bouton = new SolidBrush(Color.White)) g.FillEllipse(bouton, cx - rayon, rail.Y + S(2), 2 * rayon, 2 * rayon);
-            Ecrire(g, "Mode automatique" + (_reglages.ModeAuto ? " activé" : ""), PolicePetite, Palette.Texte, S(MARGE + 46), y + S(8));
+            // Même libellé que la grande fenêtre : l'interrupteur dit déjà s'il est activé, et « activé »
+            // débordait sous les boutons-icônes.
+            Ecrire(g, "Mode automatique", PolicePetite, Palette.Texte, S(MARGE + 46), y + S(8));
         }
 
         // --- Animation ---------------------------------------------------------

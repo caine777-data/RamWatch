@@ -1,7 +1,7 @@
 # Charte graphique RamWatch : « Veilleur de nuit »
 
 Direction choisie par Cédric le 2026-11-14, parmi trois (veilleur de nuit, natif Windows 11, atelier clair).
-Elle s'applique à la grande fenêtre (version 0.9.0), puis au panneau, aux avis et à l'installeur.
+Elle s'applique à la grande fenêtre (version 0.9.0), au panneau, aux avis et à À propos (0.9.1), puis à l'installeur.
 Toute nouvelle décision visuelle passe par Cédric avant d'être appliquée.
 
 ## 1. Idée

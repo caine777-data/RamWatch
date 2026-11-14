@@ -266,6 +266,8 @@ namespace RamWatch
                 float y = carte.Y + s(44);
                 foreach (string ligne in _actions)
                 {
+                    // Fenêtre bornée à l'écran (portable à 150 %) : la carte rétrécit, on montre ce qui tient.
+                    if (y + s(20) > carte.Bottom - s(8)) break;
                     // « 2026-11-14 10:54:03  Libéré        ComfyUI : … » : l'heure, puis le reste resserré.
                     string heure = ligne.Length >= 16 ? ligne.Substring(11, 5) : "";
                     string texte = ligne.Length > 21 ? Regex.Replace(ligne.Substring(21).Trim(), @"\s{2,}", " ") : ligne;

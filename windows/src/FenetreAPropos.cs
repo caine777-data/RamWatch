@@ -58,18 +58,18 @@ namespace RamWatch
                 colonne.Controls.Add(image);
             }
 
-            colonne.Controls.Add(Ligne("RamWatch", new Font("Segoe UI Semibold", 20f), _palette.Texte, largeurUtile, 0));
-            colonne.Controls.Add(Ligne("Version " + Programme.VERSION, new Font("Segoe UI", 9.5f), _palette.TexteSecondaire, largeurUtile, S(8)));
+            colonne.Controls.Add(Ligne("RamWatch", new Font(Charte.POLICE_GRASSE, 20f), _palette.Texte, largeurUtile, 0));
+            colonne.Controls.Add(Ligne("Version " + Programme.VERSION, new Font(Charte.POLICE, 9.5f), _palette.TexteSecondaire, largeurUtile, S(8)));
             colonne.Controls.Add(Ligne("Surveille la mémoire de Windows et la libère sans toucher à ce qui compte : "
-                + "jeux, son, documents non enregistrés.", new Font("Segoe UI", 10f), _palette.Texte, largeurUtile, S(14)));
+                + "jeux, son, documents non enregistrés.", new Font(Charte.POLICE, 10f), _palette.Texte, largeurUtile, S(14)));
 
             colonne.Controls.Add(new Label { BackColor = _palette.Bordure, Height = 1, Width = largeurUtile - S(60), Margin = new Padding(S(30), 0, 0, S(12)) });
 
-            colonne.Controls.Add(Ligne(Programme.EDITEUR, new Font("Segoe UI Semibold", 10f), _palette.Texte, largeurUtile, S(2)));
+            colonne.Controls.Add(Ligne(Programme.EDITEUR, new Font(Charte.POLICE_GRASSE, 10f), _palette.Texte, largeurUtile, S(2)));
             colonne.Controls.Add(Lien("icareetdedale.fr", SITE, largeurUtile));
             colonne.Controls.Add(Lien(COURRIEL, "mailto:" + COURRIEL, largeurUtile));
             colonne.Controls.Add(Ligne("© 2026 " + Programme.EDITEUR + ", tous droits réservés",
-                new Font("Segoe UI", 8.5f), _palette.TexteSecondaire, largeurUtile, 0));
+                new Font(Charte.POLICE, 8.5f), _palette.TexteSecondaire, largeurUtile, 0));
 
             Controls.Add(colonne);
             AutoSize = true;

@@ -61,8 +61,9 @@ namespace RamWatch
         private readonly ToolTip _infobulle = new ToolTip();
         private Bouton _infobulleAffichee;
 
-        protected static readonly Color Accent = Color.FromArgb(0x1D, 0x9E, 0x75);       // vert RamWatch
-        protected static readonly Color AccentSurvol = Color.FromArgb(0x0F, 0x6E, 0x56);
+        // Bouton principal de la charte : fond Vert veilleur, survol Vert clair, texte Nuit 950.
+        protected static readonly Color Accent = Charte.Vert;
+        protected static readonly Color AccentSurvol = Charte.VertClair;
 
         protected FenetreVolante()
         {
@@ -75,10 +76,10 @@ namespace RamWatch
             using (Graphics g = CreateGraphics()) Echelle = g.DpiX / 96f;
 
             // Tailles en points : Windows les convertit selon la mise à l'échelle de l'écran.
-            PoliceTitre = new Font("Segoe UI Semibold", 10.5f);
-            PoliceGrand = new Font("Segoe UI Semibold", 20f);
-            PoliceTexte = new Font("Segoe UI", 10f);
-            PolicePetite = new Font("Segoe UI", 8.5f);
+            PoliceTitre = new Font(Charte.POLICE_GRASSE, 10.5f);
+            PoliceGrand = new Font(Charte.POLICE_GRASSE, 20f);
+            PoliceTexte = new Font(Charte.POLICE, 10f);
+            PolicePetite = new Font(Charte.POLICE, 8.5f);
             PoliceIcones = new Font(Glyphes.NomPolice(), 11f);
         }
 
@@ -168,7 +169,7 @@ namespace RamWatch
                 using (GraphicsPath forme = Arrondi(b.Zone, rayon))
                 using (Pen bord = new Pen(b.Principal ? fond : Palette.Bordure)) g.DrawPath(bord, forme);
 
-                Color encre = b.Principal ? Color.White : (b.Inactif ? Palette.Bordure : Palette.Texte);
+                Color encre = b.Principal ? Charte.Nuit950 : (b.Inactif ? Palette.Bordure : Palette.Texte);
                 TextRenderer.DrawText(g, b.Glyphe ?? b.Texte, b.Glyphe != null ? PoliceIcones : PolicePetite,
                     Rectangle.Round(b.Zone), encre,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);

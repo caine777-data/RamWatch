@@ -61,6 +61,11 @@ namespace RamWatch
             DoubleBuffered = true;
             using (Graphics g = CreateGraphics()) _echelle = g.DpiX / 96f;
             ClientSize = new Size((int)S(LARGEUR), (int)S(HAUTEUR));
+            // Un portable 1920 × 1080 réglé à 150 % n'offre que 1280 × 672 points : la fenêtre, barre de
+            // titre comprise, serait plus haute que l'écran et impossible à réduire. On la borne à la zone
+            // utile ; les pages qui défilent absorbent les quelques points manquants.
+            Rectangle ecran = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Size = new Size(Math.Min(Width, ecran.Width), Math.Min(Height, ecran.Height));
             MinimumSize = Size; // la mise en page est prévue pour cette taille au moins
             // Logo sans tuile, posé directement sur le menu (charte § 6) ; l'icône de l'exe en secours.
             _logo = ChargerLogo();
