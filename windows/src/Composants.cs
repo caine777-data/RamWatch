@@ -179,7 +179,7 @@ namespace RamWatch
 
         protected void Carte(Graphics g, RectangleF r, string titre)
         {
-            Dessin.Remplir(g, Charte.Nuit800, r, S(12));
+            Dessin.Carte(g, r, S(12));
             if (titre == null) return;
             using (Font police = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, titre, police, Charte.Texte, r.X + S(16), r.Y + S(14));
         }
@@ -210,7 +210,7 @@ namespace RamWatch
                     Dessin.Contour(g, Charte.Nuit700, RectangleF.Inflate(r, -S(0.5f), -S(0.5f)), S(8), S(1));
                 }
                 // Bouton vert : texte Nuit 950, jamais blanc (contraste 3,4, charte § 2).
-                Color couleur = !actif ? Charte.TexteDiscret : principal ? Charte.Nuit950 : Charte.Texte;
+                Color couleur = !actif ? Charte.TexteDiscret : principal ? Charte.EncreAplat : Charte.Texte;
                 TextRenderer.DrawText(g, texte, police, Rectangle.Round(r), couleur,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
                 if (actif) Cliquable(id, r, clic);

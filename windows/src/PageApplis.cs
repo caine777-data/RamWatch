@@ -225,11 +225,11 @@ namespace RamWatch
             float yTexte = r.Y + S(6);
             TexteCoupe(g, a.Libelle, police, Charte.Texte, new RectangleF(r.X + S(8), yTexte, xMemoire - S(90) - r.X - S(16), S(20)));
             TexteADroite(g, Format.Go(a.PriveeOctets), police, Charte.Texte, xMemoire, yTexte);
-            TexteADroite(g, Processeur(a), police, a.Coeurs >= DetecteurEmballes.SEUIL_COEURS ? Charte.Ambre : Charte.TexteSecond, xProcesseur, yTexte);
+            TexteADroite(g, Processeur(a), police, a.Coeurs >= DetecteurEmballes.SEUIL_COEURS ? Charte.AmbreTexte : Charte.TexteSecond, xProcesseur, yTexte);
             TexteADroite(g, Inactivite(a), police, Charte.TexteSecond, xInactivite, yTexte);
             bool alerte;
             string etat = Etat(a, out alerte);
-            TexteCoupe(g, etat, police, alerte ? Charte.Ambre : Charte.TexteSecond, new RectangleF(xEtat, yTexte, r.Right - xEtat - S(4), S(20)));
+            TexteCoupe(g, etat, police, alerte ? Charte.AmbreTexte : Charte.TexteSecond, new RectangleF(xEtat, yTexte, r.Right - xEtat - S(4), S(20)));
 
             string nom = a.Nom;
             Cliquable(id, r, delegate { _choisie = nom; _aForcer = null; _message = null; });

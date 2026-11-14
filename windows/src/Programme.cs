@@ -75,6 +75,9 @@ namespace RamWatch
         {
             _reglages = Reglages.Charger();
             Seuils.Utiliser(_reglages.Seuils);
+            // Avant toute fenêtre : le panneau lit ses couleurs à sa construction.
+            Charte.Appliquer(_reglages.Theme);
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += SurPreferencesWindows;
             Journal.Purger();
             Historique.Purger();
             _arbitre = new Arbitre(_reglages, Notifier);
@@ -133,7 +136,7 @@ namespace RamWatch
             bool tendu = _reglages.ModeAuto && (Arbitre.EstTendu(_etat) || _arbitre.AttendUnePartie);
             // Grande fenêtre ouverte : relevé à chaque tour (13 ms), pour que les pages Applis et
             // Processeur montrent le processeur à 5 s près et non à 30 s.
-            bool fenetreOuverte = _fenetrePrincipale != null && !_fenetrePrincipale.IsDisposed && _fenetrePrincipale.Visible;
+            bool fenetreOuverte = _fenetrePrincipale != null && !_fenetrePrincipale.IsDisposed && _fenetrePrincipale.EstAffichee;
             bool groupesFrais = _panneau.Visible || fenetreOuverte || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
             if (groupesFrais) _groupes = _suivi.Echantillonner();
 
@@ -209,6 +212,26 @@ namespace RamWatch
             Journal.Ecrire("Réglage", "Mode efficacité", _reglages.ModeEfficacite ? "activé" : "désactivé");
         }
 
+        private void DefinirTheme(string choix)
+        {
+            _reglages.Theme = choix;
+            _reglages.Enregistrer();
+            Charte.Appliquer(choix);
+            RafraichirTheme(); // même sans changement de couleurs : la page Réglages montre le nouveau choix
+        }
+
+        // Windows passe en mode clair ou sombre : en thème automatique, RamWatch suit.
+        private void SurPreferencesWindows(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == Microsoft.Win32.UserPreferenceCategory.General && Charte.Appliquer(_reglages.Theme)) RafraichirTheme();
+        }
+
+        // Panneau et avis relisent leurs couleurs à chaque ouverture ; seule la grande fenêtre reste ouverte.
+        private void RafraichirTheme()
+        {
+            if (_fenetrePrincipale != null && !_fenetrePrincipale.IsDisposed) _fenetrePrincipale.AppliquerTheme();
+        }
+
         private void DefinirModeAuto(bool actif)
         {
             if (actif == _reglages.ModeAuto) return;
@@ -262,7 +285,7 @@ namespace RamWatch
                     { "Bilan", new PageBilan() },
                     { "Conseils", conseils },
                     { "Journal", new PageJournal() },
-                    { "Réglages", new PageReglages(_reglages, DefinirModeAuto, BasculerEfficacite, groupes) }
+                    { "Réglages", new PageReglages(_reglages, DefinirModeAuto, BasculerEfficacite, DefinirTheme, groupes) }
                 };
                 _fenetrePrincipale = new FenetrePrincipale(pages, delegate { return conseils.Nombre; }, AfficherAPropos);
             }
@@ -282,6 +305,8 @@ namespace RamWatch
         private void Quitter()
         {
             _minuterie.Stop();
+            // Événement statique : sans ce retrait, Windows garderait une référence vers RamWatch.
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SurPreferencesWindows;
             _arbitre.Desactiver(); // rend leur priorité mémoire normale aux applis
             _icone.Visible = false; // sinon l'icône reste affichée jusqu'au survol de la souris
             _icone.Dispose();

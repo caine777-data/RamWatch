@@ -136,4 +136,29 @@ Les changements d'état se font en fondu (300 ms), jamais en clignotement : RamW
 
 ## 9. Thème clair
 
-Prévu après la 0.9.0 : fond ivoire `#F6F1E6`, encre Nuit 900, mêmes vert, or et niveaux. À maquetter et faire valider le moment venu.
+Validé par Cédric et livré en 0.9.1. Choix dans Réglages > Général : Automatique (suit `AppsUseLightTheme` de Windows, y compris en cours de route), Clair ou Sombre.
+
+Les rôles gardent leur nom, seule la valeur change (`Charte.cs`, propriétés lues à chaque dessin) :
+
+| Rôle | Sombre | Clair |
+|---|---|---|
+| Nuit 950 (menu) | `#0F1524` | `#EDE6D6` |
+| Nuit 900 (fond) | `#141B2D` | `#F6F1E6` |
+| Nuit 800 (cartes) | `#1C2540` | `#FFFDF8` |
+| Nuit 700 (pistes, filets, survol de rangée) | `#2A3556` | `#E3D9C5` |
+| Nuit 600 (survol fort) | `#34416A` | `#D2C6AE` |
+| Texte | `#EDEFF5` | `#141B2D` |
+| Texte second | `#9AA3B8` | `#4F5A72` |
+| Vert clair (texte) | `#5DCAA5` | `#0B6B4E` |
+| Or (texte) | Or | `#785808` |
+| Ambre (texte) | Ambre | `#8F4E00` |
+| Rouge clair (texte) | `#F09595` | `#B42828` |
+
+Règles :
+- Les aplats (vert, or, ambre, rouge des jauges, boutons, pastilles) ne changent pas ; leur encre reste Nuit 950 sombre (`Charte.EncreAplat`).
+- Un texte coloré passe par sa variante texte (`OrTexte`, `AmbreTexte`, `NiveauTexte`), jamais par l'aplat : l'or et l'ambre purs sont illisibles sur ivoire.
+- Les cartes ont un filet Nuit 700 d'un pixel en clair (`Dessin.Carte`), sinon elles se fondent dans le fond.
+- Le hibou garde ses couleurs de nuit dans les deux thèmes (`Charte.Sombre`), comme l'icône.
+- La barre de titre suit le thème (attribut DWM 20).
+
+Contrastes mesurés en clair : textes colorés de 5,7 à 6,5 sur fond et cartes, texte second 6,1 et 6,8.

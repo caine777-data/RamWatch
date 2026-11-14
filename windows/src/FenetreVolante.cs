@@ -83,6 +83,15 @@ namespace RamWatch
             PoliceIcones = new Font(Glyphes.NomPolice(), 11f);
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            // Un avis est créé puis détruit à chaque alerte : on rend ses polices tout de suite.
+            if (disposing)
+                foreach (Font police in new[] { PoliceTitre, PoliceGrand, PoliceTexte, PolicePetite, PoliceIcones })
+                    if (police != null) police.Dispose();
+            base.Dispose(disposing);
+        }
+
         // Fenêtre outil (absente d'Alt+Tab) avec ombre portée.
         protected override CreateParams CreateParams
         {
@@ -169,7 +178,7 @@ namespace RamWatch
                 using (GraphicsPath forme = Arrondi(b.Zone, rayon))
                 using (Pen bord = new Pen(b.Principal ? fond : Palette.Bordure)) g.DrawPath(bord, forme);
 
-                Color encre = b.Principal ? Charte.Nuit950 : (b.Inactif ? Palette.Bordure : Palette.Texte);
+                Color encre = b.Principal ? Charte.EncreAplat : (b.Inactif ? Palette.Bordure : Palette.Texte);
                 TextRenderer.DrawText(g, b.Glyphe ?? b.Texte, b.Glyphe != null ? PoliceIcones : PolicePetite,
                     Rectangle.Round(b.Zone), encre,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);

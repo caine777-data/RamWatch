@@ -26,7 +26,7 @@ namespace RamWatch
             int niveauGauche, int niveauDroite, float paupieres, float eclat, string texteGauche = null, string texteDroite = null)
         {
             using (GraphicsPath silhouette = Silhouette(centre, echelle))
-            using (Brush nuit = new SolidBrush(Charte.Nuit900))
+            using (Brush nuit = new SolidBrush(Charte.Sombre.Nuit900))
                 g.FillPath(nuit, silhouette);
 
             PointF gauche = new PointF(centre.X - ECART_YEUX * echelle, centre.Y + DECALAGE_YEUX * echelle);
@@ -57,11 +57,11 @@ namespace RamWatch
         {
             float grossi = niveau >= 2 ? GROSSISSEMENT_ALERTE * e : 0;
             float rb = RAYON_BLANC * e + grossi, rf = RAYON_FOND * e + grossi, rj = RAYON_JAUGE * e + grossi;
-            using (Brush blanc = new SolidBrush(Charte.Texte)) g.FillEllipse(blanc, o.X - rb, o.Y - rb, 2 * rb, 2 * rb);
-            using (Brush fond = new SolidBrush(Charte.Nuit900)) g.FillEllipse(fond, o.X - rf, o.Y - rf, 2 * rf, 2 * rf);
+            using (Brush blanc = new SolidBrush(Charte.Sombre.Texte)) g.FillEllipse(blanc, o.X - rb, o.Y - rb, 2 * rb, 2 * rb);
+            using (Brush fond = new SolidBrush(Charte.Sombre.Nuit900)) g.FillEllipse(fond, o.X - rf, o.Y - rf, 2 * rf, 2 * rf);
 
             RectangleF anneau = new RectangleF(o.X - rj, o.Y - rj, 2 * rj, 2 * rj);
-            using (Pen piste = new Pen(Charte.Nuit700, EPAISSEUR_JAUGE * e)) g.DrawEllipse(piste, anneau);
+            using (Pen piste = new Pen(Charte.Sombre.Nuit700, EPAISSEUR_JAUGE * e)) g.DrawEllipse(piste, anneau);
             float angle = 360f * Math.Max(0, Math.Min(100, valeur)) / 100f;
             if (angle > 0.5f)
                 using (Pen jauge = new Pen(Charte.Niveau(niveau), EPAISSEUR_JAUGE * e) { StartCap = LineCap.Round, EndCap = LineCap.Round })
@@ -82,7 +82,7 @@ namespace RamWatch
                         decalage.Translate(o.X - bords.X - bords.Width / 2, o.Y - bords.Y - bords.Height / 2);
                         trace.Transform(decalage);
                     }
-                    using (Brush b = new SolidBrush(Charte.Texte)) g.FillPath(b, trace);
+                    using (Brush b = new SolidBrush(Charte.Sombre.Texte)) g.FillPath(b, trace);
                 }
 
             // Paupières : un voile couleur du corps qui descend sur le haut de l'œil (endormi).
@@ -92,7 +92,7 @@ namespace RamWatch
                     contour.AddEllipse(o.X - rb, o.Y - rb, 2 * rb, 2 * rb);
                     Region avant = g.Clip;
                     g.SetClip(contour, CombineMode.Intersect);
-                    using (Brush voile = new SolidBrush(Charte.Nuit800))
+                    using (Brush voile = new SolidBrush(Charte.Sombre.Nuit800))
                         g.FillRectangle(voile, o.X - rb, o.Y - rb, 2 * rb, 2 * rb * 0.55f * paupieres);
                     g.Clip = avant;
                 }

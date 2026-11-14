@@ -86,7 +86,9 @@ namespace RamWatch
             foreach (AppliFermee a in _fermees)
             {
                 // Déjà rouverte par l'utilisateur pendant la partie : on ne la double pas.
-                if (Process.GetProcessesByName(a.Nom).Length > 0) continue;
+                Process[] ouverts = Process.GetProcessesByName(a.Nom);
+                foreach (Process p in ouverts) p.Dispose();
+                if (ouverts.Length > 0) continue;
                 try
                 {
                     Process.Start(new ProcessStartInfo(a.Chemin) { UseShellExecute = true });

@@ -126,7 +126,7 @@ namespace RamWatch
                     float rempli = (float)Math.Min(1, pourcent / 100) * largeurBarre;
                     if (rempli >= S(2)) Dessin.Remplir(g, couleur, new RectangleF(piste.X, piste.Y, rempli, piste.Height), S(4));
                     TexteADroite(g, (pourcent < 1 ? "<1" : Math.Round(pourcent).ToString()) + " %", police,
-                        emballe ? Charte.Ambre : Charte.TexteSecond, carte.Right - S(16), y);
+                        emballe ? Charte.AmbreTexte : Charte.TexteSecond, carte.Right - S(16), y);
                     y += S(30);
                     if (y > carte.Bottom - S(30)) break;
                 }
@@ -180,7 +180,7 @@ namespace RamWatch
                     TimeSpan duree = _arbitre.DureeEmballe(a.Nom);
                     string detail = "depuis " + Format.Duree(duree);
                     TexteCoupe(g, a.Libelle, police, Charte.Texte, new RectangleF(carte.X + S(16), y, carte.Width - S(130), S(20)));
-                    TexteADroite(g, detail, police, duree.TotalMinutes >= DetecteurEmballes.DUREE_MIN ? Charte.Ambre : Charte.TexteSecond,
+                    TexteADroite(g, detail, police, duree.TotalMinutes >= DetecteurEmballes.DUREE_MIN ? Charte.AmbreTexte : Charte.TexteSecond,
                         carte.Right - S(16), y);
                     y += S(26);
                     if (y > carte.Bottom - S(26)) break;

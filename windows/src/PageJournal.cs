@@ -90,7 +90,7 @@ namespace RamWatch
                         Texte(g, NomDuJour(e.Jour), jourPolice, Charte.Texte, carte.X + S(16), y + S(14));
                         y += S(HAUTEUR_JOUR);
                     }
-                    Color couleur = Reussites.Contains(e.Action) ? Charte.VertClair : Alertes.Contains(e.Action) ? Charte.Ambre : Charte.TexteSecond;
+                    Color couleur = Reussites.Contains(e.Action) ? Charte.VertClair : Alertes.Contains(e.Action) ? Charte.AmbreTexte : Charte.TexteSecond;
                     Texte(g, e.Heure, police, Charte.TexteSecond, carte.X + S(16), y);
                     TexteCoupe(g, e.Action, police, couleur, new RectangleF(carte.X + S(70), y, S(110), S(20)));
                     TexteCoupe(g, e.Texte, police, Charte.Texte, new RectangleF(carte.X + S(186), y, carte.Right - S(28) - carte.X - S(186), S(20)));

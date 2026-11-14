@@ -147,7 +147,7 @@ namespace RamWatch
             if (etat == null) return;
 
             RectangleF hero = new RectangleF(x, zone.Y + s(HAUT_HERO), largeur, s(HAUTEUR_HERO));
-            Dessin.Remplir(g, Charte.Nuit800, hero, s(12));
+            Dessin.Carte(g, hero, s(12));
             DessinHibou.Dessiner(g, new PointF(hero.X + s(150), hero.Y + s(96)), echelle, _gauche, _droite,
                 // Espace fine insécable avant « % » : le chiffre tient dans l'œil sans toucher l'anneau.
                 etat.NiveauRam, etat.NiveauCommit, _paupieres, _eclat, Math.Round(_gauche) + "\u202F%", Math.Round(_droite) + "\u202F%");
@@ -204,12 +204,17 @@ namespace RamWatch
             using (Font police = new Font(Charte.POLICE, 10f))
             {
                 Ligne(g, police, Charte.Niveau(e.NiveauRam), "RAM libre : " + Format.Go(e.DisponibleOctets)
-                    + " sur " + Format.Go(e.TotalPhysiqueOctets), x, y + s(40), s);
+                    + " sur " + Format.Go(e.TotalPhysiqueOctets), x, y + s(38), s);
                 Ligne(g, police, Charte.Niveau(e.NiveauCommit), "Mémoire engagée : " + Format.Go(e.CommitOctets)
-                    + " sur " + Format.Go(e.LimiteCommitOctets), x, y + s(66), s);
-                Ligne(g, police, Charte.Nuit600, "Processeur : " + _processeur + " %", x, y + s(92), s);
+                    + " sur " + Format.Go(e.LimiteCommitOctets), x, y + s(62), s);
+                // Le terme de Windows ne parle pas à un non-technicien : une phrase dit ce qu'il mesure
+                // et pourquoi il compte (retour de Cédric, 0.9.1). Lignes resserrées pour tenir dans la carte.
+                using (Font petite = new Font(Charte.POLICE, 8.5f))
+                    Texte(g, "Ce que les applis ont réservé. À 100 %, Windows refuse et une appli peut planter.",
+                        petite, Charte.TexteSecond, x + s(18), y + s(81));
+                Ligne(g, police, Charte.Nuit600, "Processeur : " + _processeur + " %", x, y + s(104), s);
                 string cause = e.Cause;
-                if (cause != null) Texte(g, cause, police, e.Niveau >= 2 ? Charte.RougeClair : Charte.Ambre, x, y + s(122));
+                if (cause != null) Texte(g, cause, police, e.Niveau >= 2 ? Charte.RougeClair : Charte.AmbreTexte, x, y + s(130));
             }
         }
 
@@ -221,7 +226,7 @@ namespace RamWatch
 
         private void DessinerApplis(Graphics g, RectangleF carte, Func<float, float> s)
         {
-            Dessin.Remplir(g, Charte.Nuit800, carte, s(12));
+            Dessin.Carte(g, carte, s(12));
             using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, "Ce qui pèse", titre, Charte.Texte, carte.X + s(16), carte.Y + s(14));
             List<GroupeProcessus> applis = (_groupes() ?? new List<GroupeProcessus>()).Take(NB_APPLIS).ToList();
             float y = carte.Y + s(44);
@@ -241,10 +246,10 @@ namespace RamWatch
 
         private void DessinerGains(Graphics g, RectangleF carte, Func<float, float> s)
         {
-            Dessin.Remplir(g, Charte.Nuit800, carte, s(12));
+            Dessin.Carte(g, carte, s(12));
             using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, "Aujourd'hui", titre, Charte.Texte, carte.X + s(16), carte.Y + s(14));
             using (Font grande = new Font(Charte.POLICE_GRASSE, 20f))
-                Texte(g, Format.Go(Math.Max(0, _durable)), grande, Charte.Or, carte.X + s(16), carte.Y + s(44));
+                Texte(g, Format.Go(Math.Max(0, _durable)), grande, Charte.OrTexte, carte.X + s(16), carte.Y + s(44));
             using (Font police = new Font(Charte.POLICE, 9.5f))
             {
                 Texte(g, "rendus durablement", police, Charte.TexteSecond, carte.X + s(16), carte.Y + s(86));
@@ -254,7 +259,7 @@ namespace RamWatch
 
         private void DessinerActions(Graphics g, RectangleF carte, Func<float, float> s)
         {
-            Dessin.Remplir(g, Charte.Nuit800, carte, s(12));
+            Dessin.Carte(g, carte, s(12));
             using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, "Dernières actions", titre, Charte.Texte, carte.X + s(16), carte.Y + s(14));
             using (Font police = new Font(Charte.POLICE, 9.5f))
             {

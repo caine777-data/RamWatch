@@ -125,10 +125,24 @@ namespace RamWatch
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            int sombre = 1; // la charte est sombre ; le thème clair viendra après la 0.9.0
-            Natif.DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref sombre, sizeof(int));
+            BarreDeTitre();
             int arrondi = Natif.DWMWCP_ROUND;
             Natif.DwmSetWindowAttribute(Handle, Natif.DWMWA_WINDOW_CORNER_PREFERENCE, ref arrondi, sizeof(int));
+        }
+
+        /// <summary>Le thème vient de changer (Réglages ou Windows) : fond, barre de titre, tout redessiner.</summary>
+        public void AppliquerTheme()
+        {
+            BackColor = Charte.Nuit900;
+            if (IsHandleCreated) BarreDeTitre();
+            Invalidate();
+        }
+
+        // Barre de titre sombre ou claire selon le thème (attribut DWM 20, Windows 10 2004 et plus).
+        private void BarreDeTitre()
+        {
+            int sombre = Charte.Clair ? 0 : 1;
+            Natif.DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref sombre, sizeof(int));
         }
 
         protected override void OnVisibleChanged(EventArgs e)
@@ -143,7 +157,25 @@ namespace RamWatch
             }
         }
 
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Invalidate(); }
+        /// <summary>Vraiment à l'écran : visible et pas réduite dans la barre des tâches.</summary>
+        public bool EstAffichee { get { return Visible && WindowState != FormWindowState.Minimized; } }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            // Réduite, la fenêtre reste « Visible » pour WinForms : sans ceci, elle relisait tout
+            // chaque seconde et faisait relever les processus à chaque tour pour un écran invisible.
+            if (_pages != null)
+            {
+                if (WindowState == FormWindowState.Minimized)
+                {
+                    _animation.Stop();
+                    if (!_pages.Values.Any(p => p.Occupee)) _rafraichir.Stop(); // fermeture suivie : on garde
+                }
+                else if (Visible && !_rafraichir.Enabled) { Actualiser(); _rafraichir.Start(); }
+            }
+            Invalidate();
+        }
 
         protected override void Dispose(bool disposing)
         {
@@ -199,13 +231,13 @@ namespace RamWatch
                 {
                     RectangleF pastille = new RectangleF(r.Zone.Right - S(34), r.Zone.Y + S(9), S(22), S(18));
                     Dessin.Remplir(g, Charte.Or, pastille, S(9));
-                    TextRenderer.DrawText(g, nb.ToString(), petite, Rectangle.Round(pastille), Charte.Nuit950,
+                    TextRenderer.DrawText(g, nb.ToString(), petite, Rectangle.Round(pastille), Charte.EncreAplat,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
 
             using (Font icone = new Font(Glyphes.NomPolice(), 11f))
                 TextRenderer.DrawText(g, r.Glyphe, icone, new Point((int)(r.Zone.X + S(14)), (int)(r.Zone.Y + S(10))),
-                    active ? Charte.Or : Charte.TexteSecond, TextFormatFlags.NoPadding);
+                    active ? Charte.OrTexte : Charte.TexteSecond, TextFormatFlags.NoPadding);
             using (Font texte = new Font(Charte.POLICE, 10f))
                 TextRenderer.DrawText(g, r.Libelle, texte, new Point((int)(r.Zone.X + S(42)), (int)(r.Zone.Y + S(9))),
                     active ? Charte.Texte : Charte.TexteSecond, TextFormatFlags.NoPadding);

@@ -60,7 +60,7 @@ namespace RamWatch
 
             float l = (largeur - 2 * S(ECART)) / 3f;
             // L'or est réservé aux gains durables (charte § 2).
-            Chiffre(g, new RectangleF(x, y, l, S(HAUTEUR_CARTE)), Format.Go(durable), Charte.Or, "rendus durablement",
+            Chiffre(g, new RectangleF(x, y, l, S(HAUTEUR_CARTE)), Format.Go(durable), Charte.OrTexte, "rendus durablement",
                 temporaire > 0 ? "et " + Format.Go(temporaire) + " dégonflés, temporaires" : "fermetures, modèles déchargés");
             Chiffre(g, new RectangleF(x + l + S(ECART), y, l, S(HAUTEUR_CARTE)), pics.ToString(), Charte.Texte,
                 pics > 1 ? "pics au-dessus de " + SEUIL_PIC + " %" : "pic au-dessus de " + SEUIL_PIC + " %",

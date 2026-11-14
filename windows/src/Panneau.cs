@@ -269,7 +269,7 @@ namespace RamWatch
         private void DessinerEntete(Graphics g)
         {
             float x = S(MARGE + TAILLE_JAUGE + 14), droite = S(LARGEUR - MARGE);
-            Color couleurCause = _etat.Niveau == 0 ? Accent : Theme.CouleurNiveau(_etat.Niveau);
+            Color couleurCause = Charte.NiveauTexte(_etat.Niveau);
             Ecrire(g, _etat.CauseCourte, PoliceTitre, couleurCause, x, S(20));
 
             float largeurPastille = (droite - x - S(6)) / 2;
@@ -306,7 +306,7 @@ namespace RamWatch
             float ySous = y + S(35);
             if (etat == null) Ecrire(g, Format.Go(p.PriveeOctets) + " · " + Format.Inactivite(p), PolicePetite, Palette.TexteSecondaire, xTexte, ySous);
             else if (etat.Mode == Mode.Resultat || etat.Mode == Mode.Ferme) DessinerBadge(g, etat.Texte, xTexte, ySous);
-            else Ecrire(g, etat.Texte, PolicePetite, etat.Mode == Mode.Degonflage ? Palette.TexteSecondaire : Theme.Orange, xTexte, ySous);
+            else Ecrire(g, etat.Texte, PolicePetite, etat.Mode == Mode.Degonflage ? Palette.TexteSecondaire : Charte.AmbreTexte, xTexte, ySous);
 
             if (etat != null && etat.Mode == Mode.Degonflage) DessinerSablier(g, new RectangleF(S(LARGEUR - MARGE - 66), y + S(12), S(30), S(30)));
         }

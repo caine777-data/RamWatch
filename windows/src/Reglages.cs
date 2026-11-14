@@ -37,9 +37,13 @@ namespace RamWatch
         // Un fichier d'avant la 0.9.0 n'a pas ce champ : la valeur du constructeur reste.
         public bool ModeEfficacite { get; set; }
 
+        // « Automatique » (suit Windows), « Clair » ou « Sombre » (0.9.1) ; voir Charte.Appliquer.
+        public string Theme { get; set; }
+
         public Reglages()
         {
             ModeEfficacite = true;
+            Theme = Charte.THEME_AUTO;
             Seuils = new ValeursSeuils();
             Jamais = new List<string>();
             Sacrifiables = new List<string>();

@@ -19,13 +19,16 @@ namespace RamWatch
         private readonly Reglages _reglages;
         private readonly Action<bool> _definirModeAuto;
         private readonly Action _basculerEfficacite;
+        private readonly Action<string> _definirTheme;
         private readonly Func<List<GroupeProcessus>> _groupes;
 
-        public PageReglages(Reglages reglages, Action<bool> definirModeAuto, Action basculerEfficacite, Func<List<GroupeProcessus>> groupes)
+        public PageReglages(Reglages reglages, Action<bool> definirModeAuto, Action basculerEfficacite, Action<string> definirTheme,
+            Func<List<GroupeProcessus>> groupes)
         {
             _reglages = reglages;
             _definirModeAuto = definirModeAuto;
             _basculerEfficacite = basculerEfficacite;
+            _definirTheme = definirTheme;
             _groupes = groupes;
         }
 
@@ -54,7 +57,7 @@ namespace RamWatch
 
         private float DessinerGeneral(Graphics g, float x, float y, float largeur)
         {
-            RectangleF carte = new RectangleF(x, y, largeur, S(48 + 3 * 56));
+            RectangleF carte = new RectangleF(x, y, largeur, S(48 + 4 * 56));
             Carte(g, carte, "Général");
             float yLigne = carte.Y + S(48);
             bool demarrage = Demarrage.EstActif();
@@ -63,10 +66,38 @@ namespace RamWatch
             yLigne = LigneInterrupteur(g, "auto", carte, yLigne, "Mode automatique",
                 "Dégonfle et ferme les applis inactives quand la mémoire sature.", _reglages.ModeAuto,
                 delegate { _definirModeAuto(!_reglages.ModeAuto); });
-            LigneInterrupteur(g, "efficacite", carte, yLigne, "Mode efficacité",
+            yLigne = LigneInterrupteur(g, "efficacite", carte, yLigne, "Mode efficacité",
                 "Pendant un jeu ou une tâche lourde, ralentit les applis endormies en arrière-plan.", _reglages.ModeEfficacite,
                 _basculerEfficacite);
+            LigneTheme(g, carte, yLigne);
             return carte.Bottom;
+        }
+
+        // Thème : trois choix côte à côte à droite, celui en cours en vert comme un interrupteur actif.
+        private void LigneTheme(Graphics g, RectangleF carte, float y)
+        {
+            using (Font police = new Font(Charte.POLICE, 10f)) Texte(g, "Thème", police, Charte.Texte, carte.X + S(16), y + S(6));
+            using (Font petite = new Font(Charte.POLICE, 9f))
+                Texte(g, "Automatique suit le mode clair ou sombre de Windows.", petite, Charte.TexteSecond, carte.X + S(16), y + S(27));
+
+            string[] choix = { Charte.THEME_AUTO, Charte.THEME_CLAIR, Charte.THEME_SOMBRE };
+            string enCours = _reglages.Theme ?? Charte.THEME_AUTO;
+            using (Font police = new Font(Charte.POLICE, 9.5f))
+            {
+                float[] largeurs = choix.Select(c => TextRenderer.MeasureText(c, police).Width + S(24)).ToArray();
+                float x = carte.Right - S(16) - largeurs.Sum() - S(4) * (choix.Length - 1);
+                for (int i = 0; i < choix.Length; i++)
+                {
+                    RectangleF r = new RectangleF(x, y + S(10), largeurs[i], S(30));
+                    string id = "theme:" + choix[i], valeur = choix[i];
+                    bool actif = enCours == valeur;
+                    Dessin.Remplir(g, actif ? Charte.Vert : Survol == id ? Charte.Nuit600 : Charte.Nuit700, r, S(15));
+                    TextRenderer.DrawText(g, valeur, police, Rectangle.Round(r), actif ? Charte.EncreAplat : Charte.Texte,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+                    if (!actif) Cliquable(id, r, delegate { _definirTheme(valeur); });
+                    x += largeurs[i] + S(4);
+                }
+            }
         }
 
         // Une ligne entière cliquable : le libellé, son explication, l'interrupteur à droite.

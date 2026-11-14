@@ -34,6 +34,13 @@ namespace RamWatch
             using (Brush pinceau = new SolidBrush(couleur)) g.FillPath(pinceau, forme);
         }
 
+        /// <summary>Fond de carte de la charte ; en thème clair, un filet la détache du fond ivoire.</summary>
+        public static void Carte(Graphics g, RectangleF zone, float rayon)
+        {
+            Remplir(g, Charte.Nuit800, zone, rayon);
+            if (Charte.Clair) Contour(g, Charte.Nuit700, zone, rayon, 1);
+        }
+
         public static void Contour(Graphics g, Color couleur, RectangleF zone, float rayon, float epaisseur)
         {
             using (GraphicsPath forme = Arrondi(zone, rayon))
