@@ -74,6 +74,8 @@ namespace RamWatch
         private readonly HashSet<string> _resistantes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly GestionPilotes _pilotes = new GestionPilotes(new PiloteComfyUI(), new PiloteOllama(), new PiloteDemons());
         private readonly Anticipation _anticipation = new Anticipation();
+        private readonly DetecteurEmballes _emballes = new DetecteurEmballes();
+        private readonly ModeEfficacite _efficacite = new ModeEfficacite();
         // Profil courant (cahier § 5.9) : « Jeu », « Création » ou « Bureau », noté au journal à chaque changement.
         private string _profil = PROFIL_BUREAU;
         private DateTime _derniereCreation = DateTime.MinValue;
@@ -142,6 +144,23 @@ namespace RamWatch
 
         public bool AttendUnePartie { get { return _fermesPendantJeu.Count > 0; } }
 
+        /// <summary>Profil courant (« Jeu », « Création » ou « Bureau »), affiché dans la grande fenêtre.</summary>
+        public string Profil { get { return _profil; } }
+
+        // --- Lectures pour la grande fenêtre (pages Applis et Processeur) ------
+
+        public bool PrioriteAbaissee(string nom) { return _prioriteReduite.ContainsValue(nom); }
+
+        public bool EnEfficacite(string nom) { return _efficacite.Concerne(nom); }
+
+        public List<string> LibellesEnEfficacite { get { return _efficacite.Libelles; } }
+
+        /// <summary>Depuis combien de temps l'appli occupe un cœur entier en arrière-plan (zéro sinon).</summary>
+        public TimeSpan DureeEmballe(string nom) { return _emballes.Duree(nom); }
+
+        /// <summary>Redémarrage demandé à la main depuis la page Applis : même déroulé qu'après un avis.</summary>
+        public void RedemarrerALaMain(GroupeProcessus g) { Redemarrer(g); }
+
         /// <summary>Appelé à chaque relevé. Les fuites sont surveillées en permanence (on ne fait
         /// que proposer) ; le reste n'agit que si le mode automatique est actif.
         /// groupesFrais : la liste des processus vient d'être relevée.</summary>
@@ -154,6 +173,7 @@ namespace RamWatch
 
             if (!groupesFrais) return;
             _detecteur.Enregistrer(groupes);
+            _emballes.Enregistrer(groupes);
             ProposerRedemarrage(groupes);
         }
 
@@ -170,6 +190,8 @@ namespace RamWatch
             if (_jeuEnCours && !jeu) ResumerPartie();
             _jeuEnCours = jeu;
             ChoisirProfil(groupes);
+            // Pendant un jeu ou une tâche lourde, les applis endormies passent en mode efficacité.
+            _efficacite.Suivre(_reglages.ModeEfficacite && _profil != PROFIL_BUREAU, _profil, groupes, ProtegerTout);
             // Une grosse tâche connue démarre : on prépare la place avant le pic, même mémoire détendue.
             foreach (GroupeProcessus lance in _anticipation.Lancements) Preparer(lance, groupes);
 
@@ -194,9 +216,7 @@ namespace RamWatch
             bool fermer = (_relevesCommitRouge >= Seuils.RELEVES_CONFIRMATION || monteeRapide) && FermetureEnvisageable(groupes);
             if (!reduire && !degonfler && !fermer) return;
 
-            Protections.Analyser(groupes, _reglages);
-            _pilotes.Proteger(groupes);
-            ProtegerGrossesTaches(groupes);
+            ProtegerTout(groupes);
             if (reduire)
             {
                 ReduirePriorites(groupes);
@@ -239,9 +259,19 @@ namespace RamWatch
             _anticipationEnCours = rapide;
         }
 
+        // Tout ce qui ne doit pas être touché, dans l'ordre : son, fenêtres et listes, applis
+        // pilotées au travail, grosses tâches en cours. Environ 150 ms : seulement avant d'agir.
+        private void ProtegerTout(List<GroupeProcessus> groupes)
+        {
+            Protections.Analyser(groupes, _reglages);
+            _pilotes.Proteger(groupes);
+            ProtegerGrossesTaches(groupes);
+        }
+
         /// <summary>Mode automatique coupé ou RamWatch qui quitte : on rend tout comme avant.</summary>
         public void Desactiver()
         {
+            _efficacite.ToutRetablir("mode automatique coupé ou RamWatch arrêté");
             foreach (int pid in _prioriteReduite.Keys.ToList())
                 Actions.ChangerPrioriteMemoire(pid, Natif.MEMORY_PRIORITY_NORMAL);
             _prioriteReduite.Clear();
@@ -673,6 +703,17 @@ namespace RamWatch
                 MontrerRedemarrage(g, Avis.Inhabituel(g, habituel[i]));
                 return;
             }
+
+            // Ni fuite ni taille inhabituelle : une appli qui fait tourner un cœur entier en arrière-plan.
+            // Pas un jeu, pas Windows, pas une appli pilotée ni une grosse tâche connue (leur calcul est
+            // voulu), pas une appli de la liste « jamais » (la redémarrer, c'est d'abord la fermer).
+            GroupeProcessus emballe = _emballes.Emballes(groupes).FirstOrDefault(g => !FuiteIgnoree(g.Nom)
+                && !Protections.EstUnJeu(g) && !Protections.EstComposantWindows(g) && !_pilotes.Gere(g)
+                && !_anticipation.EstGrosseTache(g.Nom) && !_reglages.EstJamais(g.Nom));
+            if (emballe == null) return;
+            TimeSpan duree = _emballes.Duree(emballe.Nom);
+            Journal.Ecrire("Emballé", emballe.Libelle, "un cœur entier occupé en arrière-plan depuis " + Format.Duree(duree));
+            MontrerRedemarrage(emballe, Avis.Emballe(emballe, duree));
         }
 
         private void MontrerRedemarrage(GroupeProcessus g, Avis avis)
@@ -705,6 +746,7 @@ namespace RamWatch
             }
             Journal.Ecrire("Redémarrage", g.Libelle, Format.Go(g.PriveeOctets) + ", fermeture demandée");
             _detecteur.Oublier(g.Nom);
+            _emballes.Oublier(g.Nom);
             _verifications.Add(new Verification { Groupe = g, Echeance = DateTime.Now.AddSeconds(VERIFICATION_S), Relancer = true });
         }
 

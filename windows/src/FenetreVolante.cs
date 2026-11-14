@@ -36,6 +36,7 @@ namespace RamWatch
         public const string Fait = "";
         public const string Retour = "";
         public const string Bilan = "";   // graphique en aires : la courbe du bilan
+        public const string Principale = ""; // ouvrir dans une nouvelle fenêtre : la grande fenêtre
 
         // Segoe Fluent Icons n'existe que sous Windows 11 ; Windows 10 a les mêmes codes dans MDL2.
         public static string NomPolice()

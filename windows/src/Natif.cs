@@ -138,6 +138,11 @@ namespace RamWatch
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool TerminateProcess(IntPtr processus, uint codeSortie);
 
+        // Temps cumulés de tous les processeurs (inactif, noyau, utilisateur), en unités de 100 ns.
+        // Le temps noyau inclut le temps inactif : occupation = 1 - Δinactif / (Δnoyau + Δutilisateur).
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool GetSystemTimes(out long inactif, out long noyau, out long utilisateur);
+
         // Mémoire d'un seul processus (PrivateUsage = mémoire privée engagée, comme Process.PrivateMemorySize64).
         [StructLayout(LayoutKind.Sequential)]
         public struct PROCESS_MEMORY_COUNTERS_EX
@@ -177,6 +182,34 @@ namespace RamWatch
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool SetProcessInformation(IntPtr processus, int classe,
             ref MEMORY_PRIORITY_INFORMATION info, int taille);
+
+        // Mode efficacité de Windows 11 (EcoQoS) : le processus tourne sur les cœurs économes, à
+        // fréquence réduite. ControlMask dit ce que l'on impose, StateMask s'il est actif ;
+        // les deux à 0 rendent la décision à Windows, comme avant notre passage.
+        public const int PROCESS_POWER_THROTTLING = 4;   // classe ProcessPowerThrottling
+        public const uint PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1;
+        public const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PROCESS_POWER_THROTTLING_STATE
+        {
+            public uint Version;
+            public uint ControlMask;
+            public uint StateMask;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool SetProcessInformation(IntPtr processus, int classe,
+            ref PROCESS_POWER_THROTTLING_STATE info, int taille);
+
+        public const uint NORMAL_PRIORITY_CLASS = 0x20;
+        public const uint BELOW_NORMAL_PRIORITY_CLASS = 0x4000;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern uint GetPriorityClass(IntPtr processus);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool SetPriorityClass(IntPtr processus, uint classe);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern bool QueryFullProcessImageName(IntPtr processus, int options,

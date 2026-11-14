@@ -1,7 +1,8 @@
 ﻿<#
   Fabrique ramwatch.ico (16 à 256 px) et ramwatch-256.png à partir des deux dessins :
   - ramwatch-petit.svg pour 16, 20 et 24 px (hibou simplifié, lisible à cette taille) ;
-  - ramwatch.svg au-delà.
+  - ramwatch.svg au-delà ;
+  - ramwatch-sans-fond.svg pour ramwatch-menu.png (menu de la grande fenêtre).
   À relancer après chaque retouche d'un SVG, puis recompiler (construire.cmd).
 
   Le SVG est rendu par Edge sans fenêtre (fond transparent, 512 px), puis réduit à
@@ -29,11 +30,19 @@ function Rendre-Svg([string]$nom) {
     $svg = (Join-Path $PSScriptRoot "$nom.svg").Replace('\', '/')
     Set-Content $html "<html><body style='margin:0;background:transparent'><img src='file:///$svg' style='width:${RENDU}px;height:${RENDU}px;display:block'></body></html>" -Encoding UTF8
     $png = Join-Path $temporaire "$nom.png"
+    Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue  # une image d'un rendu précédent ne doit pas passer pour la nouvelle
     # Profil Edge dédié : un Edge sans fenêtre resté ouvert sur le profil courant bloquerait le rendu.
     $p = Start-Process $edge -PassThru -WindowStyle Hidden -ArgumentList '--headless=new', '--disable-gpu',
         "--user-data-dir=$temporaire\profil", '--hide-scrollbars', '--default-background-color=00000000',
         "--window-size=$RENDU,$RENDU", "--screenshot=$png", "file:///$($html.Replace('\', '/'))"
     if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "Edge n'a pas rendu $nom.svg en 30 s." }
+    # Le processus lancé rend la main avant que son processus fils ait fini d'écrire l'image :
+    # on attend qu'elle existe et se laisse ouvrir (première exécution de la 0.9.0, lecture trop tôt).
+    for ($i = 0; $i -lt 60; $i++) {
+        try { if (Test-Path $png) { [IO.File]::OpenRead($png).Dispose(); return $png } } catch [IO.IOException] { }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "Edge n'a pas écrit l'image de $nom.svg."
     return $png
 }
 
@@ -93,7 +102,10 @@ foreach ($e in $entrees) { $w.Write([byte[]]$e[1]) }
 $w.Flush()
 [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'ramwatch.ico'), $flux.ToArray())
 $images[256].Save((Join-Path $PSScriptRoot 'ramwatch-256.png'))
-Write-Host "OK : ramwatch.ico ($($entrees.Count) tailles) et ramwatch-256.png"
+# Logo sans tuile du menu de la grande fenêtre (0.9.0), embarqué dans l'exe par construire.cmd.
+$menu = Reduire (Rendre-Svg 'ramwatch-sans-fond') 128
+$menu.Save((Join-Path $PSScriptRoot 'ramwatch-menu.png'))
+Write-Host "OK : ramwatch.ico ($($entrees.Count) tailles), ramwatch-256.png et ramwatch-menu.png"
 
 # Planche de contrôle facultative : toutes les tailles sur fond sombre et clair, plus 16 et 24 px agrandis.
 if ($Planche) {

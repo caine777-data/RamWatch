@@ -147,6 +147,52 @@ namespace RamWatch
             finally { Natif.CloseHandle(h); }
         }
 
+        /// <summary>Met un processus en mode efficacité (EcoQoS) et, s'il était en priorité normale,
+        /// un cran en dessous : c'est ce que fait le Gestionnaire des tâches. Renvoie faux si l'accès
+        /// est refusé ; prioriteBaissee dit si la priorité a été touchée, pour la rendre à l'identique.</summary>
+        public static bool Ralentir(int pid, out bool prioriteBaissee)
+        {
+            prioriteBaissee = false;
+            IntPtr h = Natif.OpenProcess(Natif.PROCESS_SET_INFORMATION | Natif.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return false;
+            try
+            {
+                if (!DefinirEconomie(h, true)) return false;
+                // Une priorité choisie par l'utilisateur (haute, basse) n'est pas la nôtre : on n'y touche pas.
+                if (Natif.GetPriorityClass(h) == Natif.NORMAL_PRIORITY_CLASS)
+                    prioriteBaissee = Natif.SetPriorityClass(h, Natif.BELOW_NORMAL_PRIORITY_CLASS);
+                return true;
+            }
+            finally { Natif.CloseHandle(h); }
+        }
+
+        /// <summary>Annule Ralentir : Windows redécide seul de l'économie, la priorité redevient normale
+        /// si c'est nous qui l'avions baissée (et que personne ne l'a changée depuis).</summary>
+        public static void RendreVitesse(int pid, bool prioriteBaissee)
+        {
+            IntPtr h = Natif.OpenProcess(Natif.PROCESS_SET_INFORMATION | Natif.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return; // terminé entre-temps : rien à rendre
+            try
+            {
+                DefinirEconomie(h, false);
+                if (prioriteBaissee && Natif.GetPriorityClass(h) == Natif.BELOW_NORMAL_PRIORITY_CLASS)
+                    Natif.SetPriorityClass(h, Natif.NORMAL_PRIORITY_CLASS);
+            }
+            finally { Natif.CloseHandle(h); }
+        }
+
+        private static bool DefinirEconomie(IntPtr h, bool active)
+        {
+            Natif.PROCESS_POWER_THROTTLING_STATE etat = new Natif.PROCESS_POWER_THROTTLING_STATE
+            {
+                Version = Natif.PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                ControlMask = active ? Natif.PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0,
+                StateMask = active ? Natif.PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0
+            };
+            return Natif.SetProcessInformation(h, Natif.PROCESS_POWER_THROTTLING, ref etat,
+                System.Runtime.InteropServices.Marshal.SizeOf(typeof(Natif.PROCESS_POWER_THROTTLING_STATE)));
+        }
+
         /// <summary>Date de création d'un processus (unités FILETIME), ou 0 s'il n'existe plus.
         /// Sert à reconnaître un identifiant que Windows aurait réattribué à un autre processus.</summary>
         public static long LireCreation(int pid)

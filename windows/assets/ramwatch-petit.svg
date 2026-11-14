@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Hibou simplifié pour 16 à 24 px : corps plus grand, yeux agrandis, sans pattes
-       ni jauge, qui deviendraient une tache à cette taille. Même silhouette. -->
+  <!-- Hibou simplifié pour 16 à 24 px (0.9.0, piste A) : silhouette plus grande et plus claire,
+       yeux agrandis, jauges épaisses, sans pattes ni piste, qui deviendraient une tache à cette taille. -->
   <rect x="0" y="0" width="128" height="128" rx="26" fill="#141B2D"/>
-  <path d="M18 18 L36 40 L92 40 L110 18 L110 98 Q110 114 94 114 L34 114 Q18 114 18 98 Z" fill="#1D9E75"/>
-  <circle cx="44" cy="70" r="22" fill="#fff"/>
-  <circle cx="84" cy="70" r="22" fill="#fff"/>
-  <circle cx="44" cy="70" r="11" fill="#141B2D"/>
-  <circle cx="84" cy="70" r="11" fill="#EF9F27"/>
+  <path d="M10 18 L30 40 L98 40 L118 18 L118 100 Q118 114 104 114 L24 114 Q10 114 10 100 Z" fill="#34416A"/>
+  <circle cx="40" cy="74" r="27" fill="#EDEFF5"/>
+  <circle cx="88" cy="74" r="27" fill="#EDEFF5"/>
+  <circle cx="40" cy="74" r="20" fill="#141B2D"/>
+  <circle cx="88" cy="74" r="20" fill="#141B2D"/>
+  <circle cx="40" cy="74" r="12" fill="none" stroke="#1D9E75" stroke-width="12" stroke-dasharray="50 76" transform="rotate(-90 40 74)"/>
+  <circle cx="88" cy="74" r="12" fill="none" stroke="#EF9F27" stroke-width="12" stroke-dasharray="58 76" transform="rotate(-90 88 74)"/>
+  <path d="M56 98 L64 112 L72 98 Z" fill="#EF9F27"/>
 </svg>

@@ -30,9 +30,14 @@ namespace RamWatch
         // qu'une fois par emplacement : si l'utilisateur la range ensuite, son choix est respecté.
         public string IconeEpingleePour { get; set; }
         public ValeursSeuils Seuils { get; set; }
+        // Mode efficacité des applis inactives pendant un jeu ou une tâche lourde (Efficacite.cs).
+        // Actif par défaut : il ne joue qu'en mode automatique, que l'utilisateur a déjà choisi d'activer.
+        // Un fichier d'avant la 0.9.0 n'a pas ce champ : la valeur du constructeur reste.
+        public bool ModeEfficacite { get; set; }
 
         public Reglages()
         {
+            ModeEfficacite = true;
             Seuils = new ValeursSeuils();
             Jamais = new List<string>();
             Sacrifiables = new List<string>();

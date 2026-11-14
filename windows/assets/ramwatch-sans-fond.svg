@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- RamWatch : le hibou veilleur, version 0.9.0 (piste A choisie par Cédric le 2026-11-14).
+       Même hibou que celui de la grande fenêtre (DessinHibou.cs) : silhouette nuit, deux yeux-jauges
+       (gauche RAM libre en vert, droite mémoire engagée en ambre), bec ambre, deux pattes à trois serres or.
+       Géométrie de DessinHibou (boîte de 230 x 150), réduite à 0,6 et centrée.
+       Version sans tuile pour le menu de la grande fenêtre (posé sur Nuit 950), agrandie à 0,72. -->
+  <g transform="translate(64 60) scale(0.72) translate(-115 -82)">
+    <path d="M30 20 L55 45 L175 45 L200 20 L200 125 C200 138 193 145 180 145 L50 145 C37 145 30 138 30 125 Z" fill="#2A3556"/>
+    <circle cx="73" cy="88" r="38" fill="#EDEFF5"/>
+    <circle cx="157" cy="88" r="38" fill="#EDEFF5"/>
+    <circle cx="73" cy="88" r="31" fill="#141B2D"/>
+    <circle cx="157" cy="88" r="31" fill="#141B2D"/>
+    <circle cx="73" cy="88" r="20" fill="none" stroke="#1D9E75" stroke-width="12" stroke-linecap="round" stroke-dasharray="82 126" transform="rotate(-90 73 88)"/>
+    <circle cx="157" cy="88" r="20" fill="none" stroke="#EF9F27" stroke-width="12" stroke-linecap="round" stroke-dasharray="96 126" transform="rotate(-90 157 88)"/>
+    <path d="M106 120 L115 136 L124 120 Z" fill="#EF9F27"/>
+    <g fill="#E8C468">
+      <rect x="64" y="144" width="5" height="17" rx="2.5"/>
+      <rect x="72" y="144" width="5" height="19" rx="2.5"/>
+      <rect x="80" y="144" width="5" height="17" rx="2.5"/>
+      <rect x="145" y="144" width="5" height="17" rx="2.5"/>
+      <rect x="153" y="144" width="5" height="19" rx="2.5"/>
+      <rect x="161" y="144" width="5" height="17" rx="2.5"/>
+    </g>
+  </g>
+</svg>

@@ -170,6 +170,11 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 - **Taille habituelle** : moyenne lissée de chaque appli d'au moins 300 Mo (une mesure toutes les 5 min, demi-vie d'un jour). Après un jour d'observation, une appli au-delà du double plus 1 Go reçoit un avis « occupe plus que d'habitude » (Redémarrer ou Ignorer 24 h).
 - Ce qui est appris est gardé dans `apprentissage.json` (enregistré toutes les 30 min et à l'arrêt).
 
+### 5.10 Processeur (depuis la 0.9.0, les deux pistes validées par Cédric le 2026-11-14)
+- **Mesure** : le processeur de chaque appli est compté par processus entre deux relevés (en cœurs occupés), et le total par `GetSystemTimes` à chaque relevé. La moyenne de chaque minute entre dans l'historique et sur la courbe du Bilan (trait pointillé).
+- **Processus emballés** : une appli qui occupe au moins 0,9 cœur, sans interruption, pendant 10 min, sans être au premier plan, reçoit un avis « fait tourner le processeur » (Redémarrer ou Ignorer 24 h). Jamais un jeu, Windows, une appli pilotée, une grosse tâche connue ni une appli de la liste « jamais ». Surveillé même mode automatique coupé : on ne fait que proposer.
+- **Mode efficacité** : en mode automatique, pendant les profils Jeu et Création, les applis inactives depuis 5 min, d'au moins 50 Mo, passent en mode efficacité de Windows (EcoQoS) et, si elles étaient en priorité normale, un cran en dessous. Jamais ce qui est protégé (§ 5.2), ni l'appli au premier plan, ni un lanceur, un jeu ou Windows. Une appli qui se réveille ou passe au premier plan reprend aussitôt sa vitesse ; tout est rendu à la fin du profil, quand le mode automatique est coupé ou quand RamWatch s'arrête. `efficacite.txt` (identifiant, date de création, priorité touchée) rétablit au démarrage ce qu'un RamWatch arrêté de force aurait laissé. Interrupteur « Mode efficacité » sur la page Processeur, actif par défaut.
+
 ## 6. Réglages
 
 - Mode automatique : activé ou désactivé (désactivé à la première installation).

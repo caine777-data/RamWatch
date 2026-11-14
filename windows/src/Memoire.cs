@@ -109,6 +109,8 @@ namespace RamWatch
         public string Libelle;
         public long PriveeOctets;
         public TimeSpan TempsProcesseur;
+        // Cœurs occupés en moyenne depuis le relevé précédent (1 = un cœur entier). 0 au premier relevé.
+        public double Coeurs;
         public DateTime DerniereActivite;
         public string Chemin;      // exe du premier processus du groupe, pour reconnaître un jeu
         public string Protection;  // raison de ne pas y toucher, ou null ; rempli par Protections.Analyser
@@ -146,6 +148,12 @@ namespace RamWatch
         private readonly Dictionary<string, string> _chemins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly int _session = Process.GetCurrentProcess().SessionId;
         private DateTime _dernierEchantillon = DateTime.Now;
+        // Temps processeur de chaque processus au relevé précédent. Compté par processus et non par
+        // groupe : quand un processus d'Edge se termine, la somme du groupe baisse et le calcul par
+        // groupe ne donnait rien pendant ce relevé.
+        private Dictionary<int, long> _cpuAvant = new Dictionary<int, long>();
+        private Dictionary<int, long> _cpuNouveau = new Dictionary<int, long>();
+        private double _intervalleS = 1;
         private int _tailleTampon = 512 * 1024; // grandit au besoin puis reste à la bonne taille
 
         public static bool EstProtege(string nom)
@@ -159,6 +167,11 @@ namespace RamWatch
             DateTime maintenant = DateTime.Now;
             double intervalleS = Math.Max(1, (maintenant - _dernierEchantillon).TotalSeconds);
             _dernierEchantillon = maintenant;
+            _intervalleS = intervalleS;
+            Dictionary<int, long> echange = _cpuAvant;
+            _cpuAvant = _cpuNouveau;
+            _cpuNouveau = echange;
+            _cpuNouveau.Clear();
 
             Dictionary<string, GroupeProcessus> groupes = RegrouperProcessus();
             string nomPremierPlan = NomPremierPlan();
@@ -233,7 +246,13 @@ namespace RamWatch
             }
             g.PriveeOctets += info.PrivatePageCount.ToInt64();
             g.Ids.Add(pid);
-            g.TempsProcesseur += new TimeSpan(info.UserTime + info.KernelTime);
+            long cpu = info.UserTime + info.KernelTime;
+            g.TempsProcesseur += new TimeSpan(cpu);
+            long avant;
+            // Un processus né depuis le relevé précédent n'a pas de point de départ : il compte au suivant.
+            if (_cpuAvant.TryGetValue(pid, out avant) && cpu >= avant)
+                g.Coeurs += (cpu - avant) / 1e7 / _intervalleS;
+            _cpuNouveau[pid] = cpu;
         }
 
         // Même nom que Process.ProcessName (« msedge » pour « msedge.exe ») : les listes des réglages

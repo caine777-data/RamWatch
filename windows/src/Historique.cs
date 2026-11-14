@@ -7,7 +7,8 @@
 // l'additionne jamais aux gains durables. C'est ce qui distingue RamWatch des « nettoyeurs ».
 //
 // Format, une ligne par événement, séparateur « ; » (retiré des libellés) :
-//   M;date;commit %;RAM disponible %;commit octets;limite octets;plus grosse appli;ses octets
+//   M;date;commit %;RAM disponible %;commit octets;limite octets;plus grosse appli;ses octets;processeur %
+//   (le processeur, moyenne de la minute, arrive en 0.9.0 : absent des lignes plus anciennes)
 //   G;date;1 si durable;type;appli;octets
 
 using System;
@@ -26,6 +27,7 @@ namespace RamWatch
         public long CommitOctets, LimiteOctets;
         public string PlusGrosse;
         public long PlusGrosseOctets;
+        public int Processeur = -1;   // -1 : mesure d'avant la 0.9.0
     }
 
     internal sealed class GainHistorique
@@ -45,15 +47,16 @@ namespace RamWatch
 
         private static DateTime _prochaineMesure = DateTime.MinValue;
 
-        /// <summary>Note l'état de la mémoire et la plus grosse appli, une fois par minute.</summary>
-        public static void Mesurer(EtatMemoire etat, List<GroupeProcessus> groupes)
+        /// <summary>Note l'état de la mémoire, la plus grosse appli et le processeur, une fois par minute.</summary>
+        public static void Mesurer(EtatMemoire etat, List<GroupeProcessus> groupes, MesureProcesseur processeur)
         {
             if (DateTime.Now < _prochaineMesure || etat == null) return;
             _prochaineMesure = DateTime.Now.AddSeconds(INTERVALLE_MESURE_S);
             GroupeProcessus plusGrosse = groupes.OrderByDescending(g => g.PriveeOctets).FirstOrDefault();
             Ajouter(string.Join(";", "M", DateTime.Now.ToString(FORMAT_DATE, CultureInfo.InvariantCulture),
                 etat.PourcentCommit, etat.PourcentDisponible, etat.CommitOctets, etat.LimiteCommitOctets,
-                plusGrosse == null ? "" : Nettoyer(plusGrosse.Libelle), plusGrosse == null ? 0 : plusGrosse.PriveeOctets));
+                plusGrosse == null ? "" : Nettoyer(plusGrosse.Libelle), plusGrosse == null ? 0 : plusGrosse.PriveeOctets,
+                processeur.MoyenneDepuisDernierAppel()));
         }
 
         /// <summary>Note un gain. durable : la mémoire ne revient pas d'elle-même (voir l'en-tête).</summary>
@@ -100,7 +103,8 @@ namespace RamWatch
                     points.Add(new PointHistorique
                     {
                         Quand = quand, Commit = Entier(c[2]), Disponible = Entier(c[3]),
-                        CommitOctets = Long(c[4]), LimiteOctets = Long(c[5]), PlusGrosse = c[6], PlusGrosseOctets = Long(c[7])
+                        CommitOctets = Long(c[4]), LimiteOctets = Long(c[5]), PlusGrosse = c[6], PlusGrosseOctets = Long(c[7]),
+                        Processeur = c.Length >= 9 ? Entier(c[8]) : -1
                     });
                 else if (c[0] == "G" && c.Length >= 6)
                     gains.Add(new GainHistorique { Quand = quand, Durable = c[2] == "1", Type = c[3], Appli = c[4], Octets = Long(c[5]) });

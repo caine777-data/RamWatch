@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.8.1";
+        public const string VERSION = "0.9.0";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
@@ -33,8 +33,10 @@ namespace RamWatch
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 // --panneau : ouvre le panneau dès le lancement, pour les captures de vérification.
+                // --fenetre : ouvre la grande fenêtre dès le lancement, même usage.
                 bool ouvrirPanneau = Array.IndexOf(arguments, "--panneau") >= 0;
-                Application.Run(new ContexteRamWatch(ouvrirPanneau));
+                bool ouvrirFenetre = Array.IndexOf(arguments, "--fenetre") >= 0;
+                Application.Run(new ContexteRamWatch(ouvrirPanneau, ouvrirFenetre));
             }
         }
     }
@@ -57,17 +59,19 @@ namespace RamWatch
         private readonly Panneau _panneau;
         private readonly ToolStripMenuItem _menuModeAuto;
         private readonly ToolStripMenuItem _menuAvantDeJouer;
-        private FenetreReglages _fenetreReglages;
+
         private FenetreAPropos _fenetreAPropos;
-        private FenetreBilan _fenetreBilan;
+
+        private FenetrePrincipale _fenetrePrincipale;
         private EtatMemoire _etat;
         private List<GroupeProcessus> _groupes = new List<GroupeProcessus>();
+        private readonly MesureProcesseur _processeur = new MesureProcesseur();
         private int _nbReleves;
         private int _dernierPourcent = -1;
         private int _dernierNiveau = -1;
         private int _derniereTaille = -1;
 
-        public ContexteRamWatch(bool ouvrirPanneau)
+        public ContexteRamWatch(bool ouvrirPanneau, bool ouvrirFenetre)
         {
             _reglages = Reglages.Charger();
             Seuils.Utiliser(_reglages.Seuils);
@@ -77,8 +81,13 @@ namespace RamWatch
             _modeJeu = new ModeJeu(_reglages, Notifier);
             _panneau = new Panneau(Notifier, _reglages, BasculerModeAuto, OuvrirReglages);
             _panneau.OuvrirBilan = OuvrirBilan;
+            _panneau.OuvrirJournal = delegate { OuvrirPrincipale("Journal"); };
+            _panneau.OuvrirPrincipale = delegate { OuvrirPrincipale(); };
 
             ContextMenuStrip menu = new ContextMenuStrip();
+            ToolStripMenuItem principale = new ToolStripMenuItem("Ouvrir RamWatch", null, delegate { OuvrirPrincipale(); });
+            principale.Font = new Font(principale.Font, FontStyle.Bold); // l'entrée principale, comme dans les menus de Windows
+            menu.Items.Add(principale);
             menu.Items.Add("Ouvrir le panneau", null, delegate { OuvrirPanneau(); });
             _menuModeAuto = new ToolStripMenuItem("Mode automatique", null, delegate { BasculerModeAuto(); });
             _menuModeAuto.Checked = _reglages.ModeAuto;
@@ -89,7 +98,7 @@ namespace RamWatch
             menu.Items.Add(_menuAvantDeJouer);
             menu.Items.Add("Bilan de la journée", null, delegate { OuvrirBilan(); });
             menu.Items.Add("Réglages", null, delegate { OuvrirReglages(); });
-            menu.Items.Add("Journal", null, delegate { Journal.Ouvrir(); });
+            menu.Items.Add("Journal", null, delegate { OuvrirPrincipale("Journal"); });
             menu.Items.Add("À propos de RamWatch", null, delegate { AfficherAPropos(); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quitter", null, delegate { Quitter(); });
@@ -105,6 +114,7 @@ namespace RamWatch
             _minuterie.Start();
 
             if (ouvrirPanneau) OuvrirPanneau();
+            if (ouvrirFenetre) OuvrirPrincipale();
         }
 
         private void Relever()
@@ -116,14 +126,18 @@ namespace RamWatch
                 return;
             }
             MettreAJourIcone();
+            _processeur.Relever();
 
             _nbReleves++;
             EpinglerUneFois();
             bool tendu = _reglages.ModeAuto && (Arbitre.EstTendu(_etat) || _arbitre.AttendUnePartie);
-            bool groupesFrais = _panneau.Visible || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
+            // Grande fenêtre ouverte : relevé à chaque tour (13 ms), pour que les pages Applis et
+            // Processeur montrent le processeur à 5 s près et non à 30 s.
+            bool fenetreOuverte = _fenetrePrincipale != null && !_fenetrePrincipale.IsDisposed && _fenetrePrincipale.Visible;
+            bool groupesFrais = _panneau.Visible || fenetreOuverte || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
             if (groupesFrais) _groupes = _suivi.Echantillonner();
 
-            Historique.Mesurer(_etat, _groupes);
+            Historique.Mesurer(_etat, _groupes, _processeur);
             if (_panneau.Visible) _panneau.MettreAJour(_etat, _groupes);
             if (groupesFrais) _modeJeu.Suivre(_groupes);
             _arbitre.Surveiller(_etat, _groupes, groupesFrais, _reglages.ModeAuto);
@@ -187,6 +201,14 @@ namespace RamWatch
 
         private void BasculerModeAuto() { DefinirModeAuto(!_reglages.ModeAuto); }
 
+        // Couper le mode efficacité rend tout de suite leur vitesse aux applis ralenties (au relevé suivant).
+        private void BasculerEfficacite()
+        {
+            _reglages.ModeEfficacite = !_reglages.ModeEfficacite;
+            _reglages.Enregistrer();
+            Journal.Ecrire("Réglage", "Mode efficacité", _reglages.ModeEfficacite ? "activé" : "désactivé");
+        }
+
         private void DefinirModeAuto(bool actif)
         {
             if (actif == _reglages.ModeAuto) return;
@@ -218,22 +240,36 @@ namespace RamWatch
             _icone.ShowBalloonTip(8000, "RamWatch", texte, ToolTipIcon.Info);
         }
 
-        // Une seule fenêtre de chaque sorte : un second clic ramène celle déjà ouverte.
-        private void OuvrirReglages()
-        {
-            if (_fenetreReglages == null || _fenetreReglages.IsDisposed)
-                _fenetreReglages = new FenetreReglages(_reglages, DefinirModeAuto, delegate { return _groupes; });
-            _fenetreReglages.Show();
-            _fenetreReglages.Activate();
-        }
+        // Depuis la 0.9.0, Bilan, Conseils, Journal et Réglages sont des pages de la grande fenêtre :
+        // le menu de l'icône et le panneau y mènent directement.
+        private void OuvrirReglages() { OuvrirPrincipale("Réglages"); }
 
-        private void OuvrirBilan()
+        private void OuvrirBilan() { OuvrirPrincipale("Bilan"); }
+
+        // Une seule grande fenêtre : un second appel ramène celle déjà ouverte, sur la page demandée.
+        private void OuvrirPrincipale(string page = null)
         {
-            if (_fenetreBilan == null || _fenetreBilan.IsDisposed)
-                _fenetreBilan = new FenetreBilan(delegate { return _groupes; }, delegate { return _etat; });
-            else _fenetreBilan.Actualiser();
-            _fenetreBilan.Show();
-            _fenetreBilan.Activate();
+            if (_fenetrePrincipale == null || _fenetrePrincipale.IsDisposed)
+            {
+                Func<List<GroupeProcessus>> groupes = delegate { return _groupes; };
+                Func<EtatMemoire> etat = delegate { return _etat; };
+                PageConseils conseils = new PageConseils(groupes, etat);
+                Dictionary<string, IPage> pages = new Dictionary<string, IPage>
+                {
+                    { "Accueil", new PageAccueil(etat, groupes, delegate { return _arbitre.Profil; }, _reglages, BasculerModeAuto) },
+                    { "Applis", new PageApplis(groupes, _reglages, _arbitre) },
+                    { "Processeur", new PageProcesseur(groupes, _processeur, _reglages, _arbitre, BasculerEfficacite) },
+                    { "Bilan", new PageBilan() },
+                    { "Conseils", conseils },
+                    { "Journal", new PageJournal() },
+                    { "Réglages", new PageReglages(_reglages, DefinirModeAuto, BasculerEfficacite, groupes) }
+                };
+                _fenetrePrincipale = new FenetrePrincipale(pages, delegate { return conseils.Nombre; }, AfficherAPropos);
+            }
+            if (page != null) _fenetrePrincipale.Montrer(page);
+            _fenetrePrincipale.Show();
+            if (_fenetrePrincipale.WindowState == FormWindowState.Minimized) _fenetrePrincipale.WindowState = FormWindowState.Normal;
+            _fenetrePrincipale.Activate();
         }
 
         private void AfficherAPropos()

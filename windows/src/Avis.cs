@@ -5,7 +5,8 @@
 // - Question, la première fois pour une appli (cahier § 5.4) : Fermer, Toujours
 //   autoriser, Jamais. Sans réponse au bout de 60 s, rien n'est fermé.
 // - Préavis, pour une appli déjà autorisée : fermeture dans 10 s, sauf Annuler.
-// - Fuite (cahier § 5.6) : une appli grossit sans arrêt, Redémarrer ou Ignorer.
+// - Fuite (cahier § 5.6) : une appli grossit sans arrêt, Redémarrer ou Ignorer. Mêmes choix
+//   pour une taille inhabituelle (§ 5.9) et un processus emballé (§ 5.10).
 
 using System;
 using System.Collections.Generic;
@@ -22,6 +23,18 @@ namespace RamWatch
         private const int DELAI_QUESTION_S = 60;
         private const int DELAI_PREAVIS_S = 10;
         private const int DELAI_FUITE_S = 120;
+        private const int TAILLE_LOGO = 20;
+
+        // Logo tiré de l'icône de l'exe, une fois pour tous les avis.
+        private static Image _logo;
+        private static Image Logo
+        {
+            get
+            {
+                if (_logo == null) _logo = Icon.ExtractAssociatedIcon(Application.ExecutablePath).ToBitmap();
+                return _logo;
+            }
+        }
 
         private sealed class Choix
         {
@@ -96,6 +109,22 @@ namespace RamWatch
                 });
         }
 
+        /// <summary>Appli qui occupe un cœur entier en arrière-plan depuis longtemps (Processeur.cs) :
+        /// Redémarrer ou Ignorer, comme une fuite. RamWatch ne tranche pas seul : un calcul voulu lui ressemble.</summary>
+        public static Avis Emballe(GroupeProcessus g, TimeSpan duree)
+        {
+            string libelle = g.Libelle;
+            string texte = libelle + " occupe un cœur entier du processeur depuis " + Format.Duree(duree)
+                + ", en arrière-plan. S'il ne calcule rien pour vous (rendu, encodage), il est sans doute bloqué : "
+                + "le redémarrer le calme. Il pourra vous proposer d'enregistrer.";
+            return new Avis(delegate(int s) { return libelle + " fait tourner le processeur"; }, texte, DELAI_FUITE_S,
+                ReponseAvis.SansReponse, false, new List<Choix>
+                {
+                    new Choix { Texte = "Redémarrer", Reponse = ReponseAvis.Redemarrer, Principal = true },
+                    new Choix { Texte = "Ignorer", Reponse = ReponseAvis.Ignorer }
+                });
+        }
+
         private Avis(Func<int, string> titre, string texte, int delaiS, ReponseAvis reponseAuDelai,
             bool afficheDecompte, List<Choix> choix)
         {
@@ -148,8 +177,12 @@ namespace RamWatch
             Graphics g = e.Graphics;
             DessinerCadre(g);
             Ecrire(g, "RamWatch", PolicePetite, Palette.TexteSecondaire, S(MARGE), S(12));
+            // Le logo du hibou à gauche du titre (charte § 6) : on sait d'un coup d'œil qui parle.
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.DrawImage(Logo, S(MARGE), S(30), S(TAILLE_LOGO), S(TAILLE_LOGO));
+            float decalage = TAILLE_LOGO + 8;
             TextRenderer.DrawText(g, _titre(_secondesRestantes), PoliceTitre,
-                new Rectangle((int)S(MARGE), (int)S(30), (int)S(LARGEUR - 2 * MARGE), (int)S(22)),
+                new Rectangle((int)S(MARGE + decalage), (int)S(30), (int)S(LARGEUR - 2 * MARGE - decalage), (int)S(22)),
                 Palette.Texte, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             EcrireParagraphe(g, _texte, PoliceTexte, Palette.Texte, S(56), _hauteurTexte, LARGEUR);
             DessinerBoutons(g);

@@ -65,6 +65,9 @@ namespace RamWatch
         private readonly Action _ouvrirReglages;
         /// <summary>Ouvre la fenêtre Bilan ; sans valeur (tests), le bouton n'apparaît pas.</summary>
         public Action OuvrirBilan;
+        public Action OuvrirJournal;   // page Journal de la grande fenêtre ; sans elle, le fichier texte
+        /// <summary>Ouvre la grande fenêtre ; sans valeur (tests), le bouton n'apparaît pas.</summary>
+        public Action OuvrirPrincipale;
         private readonly System.Windows.Forms.Timer _animation = new System.Windows.Forms.Timer { Interval = IMAGE_MS };
         private readonly Dictionary<string, EtatLigne> _etats = new Dictionary<string, EtatLigne>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _retires = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -168,7 +171,12 @@ namespace RamWatch
             else
             {
                 y = S(HAUT_LISTE + 22) + Math.Max(1, _lignesJournal.Length) * S(HAUTEUR_LIGNE_JOURNAL) + S(6);
-                AjouterBoutonAGauche("Ouvrir le journal complet", S(MARGE), y, delegate { Journal.Ouvrir(); });
+                AjouterBoutonAGauche("Ouvrir le journal complet", S(MARGE), y, delegate
+                {
+                    if (OuvrirJournal == null) { Journal.Ouvrir(); return; }
+                    Hide();
+                    OuvrirJournal();
+                });
                 y += S(30);
             }
 
@@ -196,6 +204,8 @@ namespace RamWatch
                 droite - S(66), yRangee, BasculerJournal);
             if (OuvrirBilan != null)
                 AjouterBoutonIcone(Glyphes.Bilan, "Bilan de la journée", droite - S(102), yRangee, delegate { Hide(); OuvrirBilan(); });
+            if (OuvrirPrincipale != null)
+                AjouterBoutonIcone(Glyphes.Principale, "Ouvrir RamWatch", droite - S(138), yRangee, delegate { Hide(); OuvrirPrincipale(); });
 
             PlacerEnBasADroite(LARGEUR, yRangee + S(30) + S(14));
         }
