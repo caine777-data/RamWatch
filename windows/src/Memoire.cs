@@ -117,7 +117,7 @@ namespace RamWatch
         public bool AUneFenetre;   // une fenêtre visible : seule une telle appli peut être fermée poliment ; idem
         public readonly List<int> Ids = new List<int>();
 
-        public TimeSpan Inactivite { get { return DateTime.Now - DerniereActivite; } }
+        public TimeSpan Inactivite { get { return Horloge.Maintenant() - DerniereActivite; } }
     }
 
     internal sealed class SuiviProcessus

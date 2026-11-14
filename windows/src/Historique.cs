@@ -50,10 +50,10 @@ namespace RamWatch
         /// <summary>Note l'état de la mémoire, la plus grosse appli et le processeur, une fois par minute.</summary>
         public static void Mesurer(EtatMemoire etat, List<GroupeProcessus> groupes, MesureProcesseur processeur)
         {
-            if (DateTime.Now < _prochaineMesure || etat == null) return;
-            _prochaineMesure = DateTime.Now.AddSeconds(INTERVALLE_MESURE_S);
+            if (Horloge.Maintenant() < _prochaineMesure || etat == null) return;
+            _prochaineMesure = Horloge.Maintenant().AddSeconds(INTERVALLE_MESURE_S);
             GroupeProcessus plusGrosse = groupes.OrderByDescending(g => g.PriveeOctets).FirstOrDefault();
-            Ajouter(string.Join(";", "M", DateTime.Now.ToString(FORMAT_DATE, CultureInfo.InvariantCulture),
+            Ajouter(string.Join(";", "M", Horloge.Maintenant().ToString(FORMAT_DATE, CultureInfo.InvariantCulture),
                 etat.PourcentCommit, etat.PourcentDisponible, etat.CommitOctets, etat.LimiteCommitOctets,
                 plusGrosse == null ? "" : Nettoyer(plusGrosse.Libelle), plusGrosse == null ? 0 : plusGrosse.PriveeOctets,
                 processeur.MoyenneDepuisDernierAppel()));
@@ -63,7 +63,7 @@ namespace RamWatch
         public static void Gain(string type, string appli, long octets, bool durable)
         {
             if (octets <= 0) return;
-            Ajouter(string.Join(";", "G", DateTime.Now.ToString(FORMAT_DATE, CultureInfo.InvariantCulture),
+            Ajouter(string.Join(";", "G", Horloge.Maintenant().ToString(FORMAT_DATE, CultureInfo.InvariantCulture),
                 durable ? "1" : "0", Nettoyer(type), Nettoyer(appli), octets));
         }
 
@@ -73,7 +73,7 @@ namespace RamWatch
             if (!File.Exists(Chemin)) return;
             try
             {
-                string limite = DateTime.Now.AddDays(-JOURS_CONSERVES).ToString(FORMAT_DATE, CultureInfo.InvariantCulture);
+                string limite = Horloge.Maintenant().AddDays(-JOURS_CONSERVES).ToString(FORMAT_DATE, CultureInfo.InvariantCulture);
                 string[] lignes = File.ReadAllLines(Chemin, Encoding.UTF8);
                 // « M;2026-11-13T… » : la date commence au 3e caractère et se compare comme du texte.
                 string[] gardees = lignes.Where(l => l.Length > 2 && string.CompareOrdinal(l.Substring(2), limite) >= 0).ToArray();

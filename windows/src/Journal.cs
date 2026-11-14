@@ -19,7 +19,7 @@ namespace RamWatch
         /// <summary>Ajoute une ligne : « 2026-11-07 10:12:03  Fermeture   Claude : 10,5 Go, … ».</summary>
         public static void Ecrire(string action, string appli, string detail)
         {
-            string ligne = DateTime.Now.ToString(FORMAT_DATE) + "  " + action.PadRight(14) + appli
+            string ligne = Horloge.Maintenant().ToString(FORMAT_DATE) + "  " + action.PadRight(14) + appli
                 + (string.IsNullOrEmpty(detail) ? "" : " : " + detail);
             try
             {
@@ -36,7 +36,7 @@ namespace RamWatch
         public static void Purger()
         {
             if (!File.Exists(Chemin)) return;
-            string limite = DateTime.Now.AddDays(-JOURS_CONSERVES).ToString(FORMAT_DATE);
+            string limite = Horloge.Maintenant().AddDays(-JOURS_CONSERVES).ToString(FORMAT_DATE);
             string[] lignes = File.ReadAllLines(Chemin, Encoding.UTF8);
             // Les dates au format ISO se comparent comme du texte.
             string[] gardees = lignes.Where(l => string.CompareOrdinal(l, limite) >= 0).ToArray();

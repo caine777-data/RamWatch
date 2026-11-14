@@ -13,7 +13,9 @@ namespace RamWatch
 {
     internal sealed class Reglages
     {
-        public static readonly string Dossier = Path.Combine(
+        // RAMWATCH_DOSSIER sert aux tests : ils écrivent dans un dossier temporaire, jamais dans
+        // le journal, l'historique ou les réglages réels de l'utilisateur.
+        public static readonly string Dossier = Environment.GetEnvironmentVariable("RAMWATCH_DOSSIER") ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RamWatch");
         private static readonly string Chemin = Path.Combine(Dossier, "reglages.json");
 

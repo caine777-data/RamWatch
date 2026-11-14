@@ -41,7 +41,24 @@ namespace RamWatch
         private DateTime _prochaineRevue = DateTime.MinValue;
         private string _profil;
 
-        public ModeEfficacite() { RetablirOubliees(); }
+        /// <summary>Même signature qu'Actions.Ralentir.</summary>
+        public delegate bool Ralentisseur(int pid, out bool prioriteBaissee);
+
+        // Les appels à Windows passent par ces trois délégués : les tests y branchent des faux
+        // et vérifient quelles applis seraient ralenties, sans toucher à un vrai processus.
+        private readonly Ralentisseur _ralentir;
+        private readonly Action<int, bool> _rendreVitesse;
+        private readonly Func<string> _premierPlan;
+
+        public ModeEfficacite() : this(Actions.Ralentir, Actions.RendreVitesse, SuiviProcessus.NomPremierPlan) { }
+
+        public ModeEfficacite(Ralentisseur ralentir, Action<int, bool> rendreVitesse, Func<string> premierPlan)
+        {
+            _ralentir = ralentir;
+            _rendreVitesse = rendreVitesse;
+            _premierPlan = premierPlan;
+            RetablirOubliees();
+        }
 
         /// <summary>Libellés des applis ralenties en ce moment, par ordre alphabétique.</summary>
         public List<string> Libelles
@@ -63,11 +80,11 @@ namespace RamWatch
             }
             _profil = profil;
             RetablirReveillees(groupes);
-            if (DateTime.Now < _prochaineRevue) return;
-            _prochaineRevue = DateTime.Now.AddSeconds(REVUE_S);
+            if (Horloge.Maintenant() < _prochaineRevue) return;
+            _prochaineRevue = Horloge.Maintenant().AddSeconds(REVUE_S);
 
             proteger(groupes);
-            string premierPlan = SuiviProcessus.NomPremierPlan();
+            string premierPlan = _premierPlan();
             List<string> nouveaux = new List<string>();
             bool aChange = false;
             foreach (GroupeProcessus g in groupes.Where(g => EstCandidat(g, premierPlan)))
@@ -75,7 +92,7 @@ namespace RamWatch
                 foreach (int pid in g.Ids)
                 {
                     bool prioriteBaissee;
-                    if (_ralentis.ContainsKey(pid) || !Actions.Ralentir(pid, out prioriteBaissee)) continue;
+                    if (_ralentis.ContainsKey(pid) || !_ralentir(pid, out prioriteBaissee)) continue;
                     _ralentis[pid] = new Ralenti { Nom = g.Nom, Libelle = g.Libelle, PrioriteBaissee = prioriteBaissee };
                     aChange = true;
                 }
@@ -105,14 +122,14 @@ namespace RamWatch
             if (_ralentis.Count == 0) return;
             HashSet<string> reveillees = new HashSet<string>(
                 groupes.Where(g => g.Inactivite.TotalMinutes < ACTIVITE_RECENTE_MIN).Select(g => g.Nom), StringComparer.OrdinalIgnoreCase);
-            string premierPlan = SuiviProcessus.NomPremierPlan();
+            string premierPlan = _premierPlan();
             if (premierPlan != null) reveillees.Add(premierPlan);
 
             bool aChange = false;
             foreach (KeyValuePair<int, Ralenti> r in _ralentis.ToList())
             {
                 if (!reveillees.Contains(r.Value.Nom)) continue;
-                Actions.RendreVitesse(r.Key, r.Value.PrioriteBaissee);
+                _rendreVitesse(r.Key, r.Value.PrioriteBaissee);
                 _ralentis.Remove(r.Key);
                 aChange = true;
             }
@@ -124,7 +141,7 @@ namespace RamWatch
         {
             if (_ralentis.Count == 0) return;
             int nb = _ralentis.Values.Select(r => r.Nom).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-            foreach (KeyValuePair<int, Ralenti> r in _ralentis) Actions.RendreVitesse(r.Key, r.Value.PrioriteBaissee);
+            foreach (KeyValuePair<int, Ralenti> r in _ralentis) _rendreVitesse(r.Key, r.Value.PrioriteBaissee);
             _ralentis.Clear();
             _annonces.Clear();
             _prochaineRevue = DateTime.MinValue;
@@ -134,7 +151,7 @@ namespace RamWatch
 
         // --- Filet de sécurité -------------------------------------------------
 
-        private static void RetablirOubliees()
+        private void RetablirOubliees()
         {
             if (!File.Exists(Chemin)) return;
             try
@@ -147,7 +164,7 @@ namespace RamWatch
                     // La date de création écarte un identifiant que Windows aurait donné à un autre processus.
                     if (c.Length == 3 && int.TryParse(c[0], out pid) && long.TryParse(c[1], out creation)
                         && creation != 0 && Actions.LireCreation(pid) == creation)
-                        Actions.RendreVitesse(pid, c[2] == "1");
+                        _rendreVitesse(pid, c[2] == "1");
                 }
                 File.Delete(Chemin);
             }

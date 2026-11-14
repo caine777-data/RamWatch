@@ -32,8 +32,9 @@ namespace RamWatch
         /// <summary>Note la mémoire de chaque appli si un palier de 5 min est passé.</summary>
         public void Enregistrer(List<GroupeProcessus> groupes)
         {
-            if ((DateTime.Now - _dernierPalier).TotalMinutes < PALIER_MIN) return;
-            _dernierPalier = DateTime.Now;
+            DateTime maintenant = Horloge.Maintenant();
+            if ((maintenant - _dernierPalier).TotalMinutes < PALIER_MIN) return;
+            _dernierPalier = maintenant;
 
             HashSet<string> presents = new HashSet<string>(groupes.Select(g => g.Nom), StringComparer.OrdinalIgnoreCase);
             // Une appli fermée entre deux paliers repart de zéro à son retour.

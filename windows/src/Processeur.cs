@@ -72,16 +72,22 @@ namespace RamWatch
 
         private readonly Dictionary<string, DateTime> _depuis = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private DateTime _dernier = DateTime.MinValue;
+        private readonly Func<string> _premierPlan;
+
+        public DetecteurEmballes() : this(SuiviProcessus.NomPremierPlan) { }
+
+        /// <param name="premierPlan">Nom de l'appli au premier plan ; les tests en fournissent un fictif.</param>
+        public DetecteurEmballes(Func<string> premierPlan) { _premierPlan = premierPlan; }
 
         /// <summary>Appelé à chaque relevé frais des processus.</summary>
         public void Enregistrer(List<GroupeProcessus> groupes)
         {
-            DateTime maintenant = DateTime.Now;
+            DateTime maintenant = Horloge.Maintenant();
             if ((maintenant - _dernier).TotalSeconds > TROU_MAX_S) _depuis.Clear();
             _dernier = maintenant;
 
             // L'appli au premier plan est celle qu'on regarde : son calcul est voulu.
-            string premierPlan = SuiviProcessus.NomPremierPlan();
+            string premierPlan = _premierPlan();
             HashSet<string> chauds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (GroupeProcessus g in groupes)
                 if (g.Coeurs >= SEUIL_COEURS && !string.Equals(g.Nom, premierPlan, StringComparison.OrdinalIgnoreCase))
@@ -98,7 +104,7 @@ namespace RamWatch
         public TimeSpan Duree(string nom)
         {
             DateTime depuis;
-            return _depuis.TryGetValue(nom, out depuis) ? DateTime.Now - depuis : TimeSpan.Zero;
+            return _depuis.TryGetValue(nom, out depuis) ? Horloge.Maintenant() - depuis : TimeSpan.Zero;
         }
 
         /// <summary>Les applis emballées depuis au moins 10 min, la plus ancienne d'abord.</summary>

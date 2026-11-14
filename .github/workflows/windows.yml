@@ -27,6 +27,12 @@ jobs:
       # v7 et plus tournent sur Node.js 24 (Node.js 20 est déprécié par GitHub).
       - uses: actions/checkout@v7
 
+      # Avant toute construction : une règle cassée (seuils, détecteurs, mode efficacité)
+      # ne doit jamais partir dans un installeur.
+      - name: Lancer les tests
+        shell: cmd
+        run: windows\tester.cmd
+
       # Inno Setup est souvent déjà présent sur l'image ; choco ne fait alors rien.
       - name: Installer Inno Setup
         run: choco install innosetup -y --no-progress

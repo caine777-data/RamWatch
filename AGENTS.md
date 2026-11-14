@@ -47,10 +47,17 @@ RamWatch/
   - `ModeJeu.cs` : fermer avant de jouer, relancer après ;
   - `DetecteurFuites.cs` : croissance sur 2 h ;
   - `Pilotes.cs`, `PiloteComfyUI.cs`, `PiloteOllama.cs`, `PiloteDemons.cs` : applis pilotées (§ 5.7) ;
-  - `Historique.cs`, `Conseils.cs`, `FenetreBilan.cs` : bilan honnête (§ 5.8) ;
+  - `Historique.cs`, `Conseils.cs`, `PageBilan.cs` : bilan honnête (§ 5.8) ;
   - `Anticipation.cs` : grosses tâches, profils, taille habituelle (§ 5.9) ;
   - `Panneau.cs`, `FenetreVolante.cs` (base commune du dessin), `Reglages.cs`, `Journal.cs`, `Format.cs`, `IconeAnneau.cs` (pastille), `Theme.cs`, `Natif.cs`.
 - Données : `%APPDATA%\RamWatch\reglages.json` et `journal.txt`.
+
+## Tests
+- `windows\tester.cmd` compile `src\*.cs` + `tests\*.cs` en `build\RamWatch.Tests.exe` (même csc, `/main:RamWatch.Tests.Lanceur`) et le lance. Code de sortie 0 si tout passe. La CI le lance avant de construire.
+- Lanceur maison (`tests\Cadre.cs`), pas de framework : toute classe `*Tests` du namespace `RamWatch.Tests`, chaque méthode publique statique sans paramètre est un test.
+- Le temps est simulé : le code lit l'heure par `Horloge.Maintenant()` (jamais `DateTime.Now` dans ce qui est testé), les tests l'avancent avec `HorlogeTest.Avancer…`. Le premier plan et les appels Windows du mode efficacité sont des délégués passés au constructeur (`DetecteurEmballes`, `ModeEfficacite`).
+- Les tests écrivent dans un dossier temporaire (`RAMWATCH_DOSSIER`, lu par `Reglages.Dossier`), vérifié avant le premier test : jamais dans le vrai journal. Groupes fictifs : `Fictif.Groupe(nom, mo, coeurs, inactifMin)`, pids à partir de 900000.
+- Pour vérifier qu'un nouveau test sait échouer : fausser la règle visée, relancer, rétablir.
 - Vérification sans clic : charger l'exe par réflexion depuis PowerShell 5.1 lancé en `-STA` (types internes, `BindingFlags NonPublic`). On peut fabriquer un `EtatMemoire` simulé (champs publics) et appeler `Arbitre.Evaluer` deux fois. Pour capturer un panneau non affiché, appeler `OnPaint` sur un `Bitmap`. Un avis affiché se capture avec `PrintWindow`. L'appli de test ne doit pas être au premier plan, sinon elle est protégée. Utiliser la Table des caractères (`charmap`), jamais le Bloc-notes, qui s'ouvre en onglet dans la fenêtre de l'utilisateur.
 
 ## État
@@ -124,6 +131,7 @@ RamWatch/
   - Testé contre un faux ComfyUI (`faux_comfyui.py` du dossier temporaire de session, lancé avec le Python embarqué de ComfyUI sur le port 18188) : présence, occupation, une seule demande `/free`, protection pendant une génération, ligne « Libéré ComfyUI : 23,0 Go rendus ». Pas encore vérifié sur le vrai ComfyUI : il était fermé.
   - Pièges : un serveur TCP écrit en PowerShell 5.1 ne se met jamais à écouter sur ce poste (antivirus probable), d'où le serveur Python. Le port 8188 est resté réservé (« Bound ») par le ComfyUI fermé de force. Après un rechargement des modèles, l'interrogation peut ne pas avoir encore vu la génération : le rechargement compte comme une activité, sinon on relibère aussitôt.
   - CPU de RamWatch mesuré à 0,4 % d'un cœur avec le pilote.
+- 2026-11-14 : version 0.9.1 (pas encore publiée), tests automatiques : 28 tests (emballés, fuites, mode efficacité, seuils, format, état tendu, historique), lancés par la CI. `Horloge.cs` ajouté ; `Historique` et `Journal` lisent l'heure par lui. Contrôlé en faussant trois règles (3 échecs attendus) ; vrai journal intact. Pas encore couverts : les décisions de l'`Arbitre` (fermeture, dégonflage, priorités), l'`Anticipation`, les pilotes.
 - 2026-11-14 : version 0.9.0, affinage du design (critique par la skill `design-critique`, piste A choisie par Cédric : « le hibou de l'écran »).
   - Nouveau logo : la géométrie de `DessinHibou` en SVG (`ramwatch.svg`, `ramwatch-petit.svg`, `ramwatch-sans-fond.svg`), régénéré par `generer-icone.ps1` (qui attend désormais que l'image d'Edge soit écrite : le processus lancé rend la main avant). `ramwatch-menu.png` embarqué par `construire.cmd`, chargé par `FenetrePrincipale.ChargerLogo`.
   - Finitions : police Segoe UI Variable Text vérifiée à l'exécution (`Charte.Choisir`), sous-titres placés d'après la largeur du titre (`TitrePage` renvoie la position suivante), « 0,0 Go dégonflés » en Texte second (le Texte discret à 9,5 pt violait la charte), colonne « Inactivité », « Ce qui calcule » montre les huit premières applis, clavier (Tab, Entrée, Espace, Ctrl+Tab, flèches) avec anneau de focus Vert clair.
