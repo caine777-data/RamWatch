@@ -24,7 +24,8 @@ jobs:
   construire:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      # v7 et plus tournent sur Node.js 24 (Node.js 20 est déprécié par GitHub).
+      - uses: actions/checkout@v7
 
       # Inno Setup est souvent déjà présent sur l'image ; choco ne fait alors rien.
       - name: Installer Inno Setup
@@ -44,7 +45,7 @@ jobs:
           }
 
       - name: Déposer l'exe et l'installeur
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: RamWatch-Windows
           path: |
