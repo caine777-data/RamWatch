@@ -149,9 +149,9 @@ namespace RamWatch
         {
             float x = zone.X + S(MARGE), largeur = zone.Width - 2 * S(MARGE);
             float apresTitre = TitrePage(g, "Applis", x, zone.Y + S(20));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                Texte(g, _liste.Count + " applis ouvertes · " + Format.Go(_liste.Sum(a => a.PriveeOctets)) + " en tout",
-                    police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
+            Font police = Polices.Normale(9.5f);
+            Texte(g, _liste.Count + " applis ouvertes · " + Format.Go(_liste.Sum(a => a.PriveeOctets)) + " en tout",
+                police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
 
             float hautActions = zone.Bottom - S(MARGE + HAUTEUR_ACTIONS);
             DessinerListe(g, new RectangleF(x, zone.Y + S(64), largeur, hautActions - S(ECART) - zone.Y - S(64)));
@@ -174,13 +174,13 @@ namespace RamWatch
             Colonnes(carte, out xMemoire, out xProcesseur, out xInactivite, out xEtat);
 
             float yEntete = carte.Y + S(12);
-            using (Font police = new Font(Charte.POLICE, 9f))
             {
-                EnTete(g, police, "Appli", Tri.Appli, carte.X + S(16), yEntete, false);
-                EnTete(g, police, "Mémoire", Tri.Memoire, xMemoire, yEntete, true);
-                EnTete(g, police, "Processeur", Tri.Processeur, xProcesseur, yEntete, true);
-                EnTete(g, police, "Inactivité", Tri.Inactivite, xInactivite, yEntete, true);
-                Texte(g, "Ce que RamWatch en sait", police, Charte.TexteSecond, xEtat, yEntete + S(4));
+                Font enTete = Polices.Normale(9f);
+                EnTete(g, enTete, "Appli", Tri.Appli, carte.X + S(16), yEntete, false);
+                EnTete(g, enTete, "Mémoire", Tri.Memoire, xMemoire, yEntete, true);
+                EnTete(g, enTete, "Processeur", Tri.Processeur, xProcesseur, yEntete, true);
+                EnTete(g, enTete, "Inactivité", Tri.Inactivite, xInactivite, yEntete, true);
+                Texte(g, "Ce que RamWatch en sait", enTete, Charte.TexteSecond, xEtat, yEntete + S(4));
             }
             using (Pen filet = new Pen(Charte.Nuit700))
                 g.DrawLine(filet, carte.X + S(16), yEntete + S(30), carte.Right - S(16), yEntete + S(30));
@@ -189,13 +189,13 @@ namespace RamWatch
             _rangeesVisibles = Math.Max(1, (int)((carte.Bottom - S(8) - yListe) / S(HAUTEUR_RANGEE)));
             _decalage = Math.Max(0, Math.Min(_decalage, _liste.Count - _rangeesVisibles));
 
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                for (int i = 0; i < _rangeesVisibles && _decalage + i < _liste.Count; i++)
-                {
-                    GroupeProcessus a = _liste[_decalage + i];
-                    RectangleF rangee = new RectangleF(carte.X + S(8), yListe + i * S(HAUTEUR_RANGEE), carte.Width - S(24), S(HAUTEUR_RANGEE - 2));
-                    DessinerRangee(g, police, a, rangee, xMemoire, xProcesseur, xInactivite, xEtat);
-                }
+            Font police = Polices.Normale(9.5f);
+            for (int i = 0; i < _rangeesVisibles && _decalage + i < _liste.Count; i++)
+            {
+                GroupeProcessus a = _liste[_decalage + i];
+                RectangleF rangee = new RectangleF(carte.X + S(8), yListe + i * S(HAUTEUR_RANGEE), carte.Width - S(24), S(HAUTEUR_RANGEE - 2));
+                DessinerRangee(g, police, a, rangee, xMemoire, xProcesseur, xInactivite, xEtat);
+            }
 
             if (_liste.Count > _rangeesVisibles) DessinerAscenseur(g, carte, yListe);
         }
@@ -249,7 +249,7 @@ namespace RamWatch
         {
             Carte(g, carte, null);
             GroupeProcessus a = Choisie();
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 if (a == null)
                 {
@@ -260,8 +260,8 @@ namespace RamWatch
                     return;
                 }
 
-                using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f))
-                    TexteCoupe(g, a.Libelle, titre, Charte.Texte, new RectangleF(carte.X + S(16), carte.Y + S(14), carte.Width * 0.45f, S(22)));
+                Font titre = Polices.Grasse(10.5f);
+                TexteCoupe(g, a.Libelle, titre, Charte.Texte, new RectangleF(carte.X + S(16), carte.Y + S(14), carte.Width * 0.45f, S(22)));
                 string detail = _message ?? (Format.Go(a.PriveeOctets) + " · " + Processeur(a) + " du processeur · "
                     + Format.Inactivite(a) + " · " + a.Ids.Count + " processus");
                 Color couleur = _message == null ? Charte.TexteSecond : _messageAlerte ? Charte.RougeClair : Charte.VertClair;
@@ -296,8 +296,8 @@ namespace RamWatch
 
         private float Largeur(string texte)
         {
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                return System.Windows.Forms.TextRenderer.MeasureText(texte, police).Width + S(28);
+            Font police = Polices.Normale(9.5f);
+            return System.Windows.Forms.TextRenderer.MeasureText(texte, police).Width + S(28);
         }
 
         // --- Actions -----------------------------------------------------------

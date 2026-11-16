@@ -42,9 +42,11 @@ namespace RamWatch
         {
             float x = zone.X + S(MARGE), largeur = zone.Width - 2 * S(MARGE);
             float apresTitre = TitrePage(g, "Conseils", x, zone.Y + S(20));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                Texte(g, "Seulement ce qui est vrai sur ce PC. RamWatch explique, il ne modifie rien.", police,
+            {
+                Font intro = Polices.Normale(9.5f);
+                Texte(g, "Seulement ce qui est vrai sur ce PC. RamWatch explique, il ne modifie rien.", intro,
                     Charte.TexteSecond, apresTitre, zone.Y + S(27));
+            }
 
             RectangleF visible = new RectangleF(x, zone.Y + S(64), largeur, zone.Bottom - S(MARGE) - zone.Y - S(64));
             if (_conseils.Count == 0)
@@ -55,22 +57,22 @@ namespace RamWatch
             }
 
             float y = DebutDefilement(g, visible);
-            using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f))
-            using (Font police = new Font(Charte.POLICE, 10f))
-                foreach (Conseil c in _conseils)
-                {
-                    float largeurTexte = largeur - S(32 + 12);
-                    float hauteur = S(44) + HauteurParagraphe(g, c.Texte, police, largeurTexte) + S(16);
-                    RectangleF carte = new RectangleF(x, y, largeur - S(12), hauteur);
-                    Carte(g, carte, null);
-                    // Repère de l'ampoule, comme dans le menu : on reconnaît la rubrique.
-                    using (Font icone = new Font(Glyphes.NomPolice(), 11f))
-                        Texte(g, "", icone, Charte.TexteSecond, carte.X + S(16), carte.Y + S(16));
-                    Texte(g, c.Titre, titre, Charte.Texte, carte.X + S(42), carte.Y + S(14));
-                    Paragraphe(g, c.Texte, police, Charte.TexteSecond,
-                        new RectangleF(carte.X + S(16), carte.Y + S(44), largeurTexte, hauteur - S(44)));
-                    y += hauteur + S(ECART);
-                }
+            Font titre = Polices.Grasse(10.5f);
+            Font police = Polices.Normale(10f);
+            foreach (Conseil c in _conseils)
+            {
+                float largeurTexte = largeur - S(32 + 12);
+                float hauteur = S(44) + HauteurParagraphe(g, c.Texte, police, largeurTexte) + S(16);
+                RectangleF carte = new RectangleF(x, y, largeur - S(12), hauteur);
+                Carte(g, carte, null);
+                // Repère de l'ampoule, comme dans le menu : on reconnaît la rubrique.
+                Font icone = Polices.Icones(11f);
+                Texte(g, "", icone, Charte.TexteSecond, carte.X + S(16), carte.Y + S(16));
+                Texte(g, c.Titre, titre, Charte.Texte, carte.X + S(42), carte.Y + S(14));
+                Paragraphe(g, c.Texte, police, Charte.TexteSecond,
+                    new RectangleF(carte.X + S(16), carte.Y + S(44), largeurTexte, hauteur - S(44)));
+                y += hauteur + S(ECART);
+            }
             FinDefilement(g, y - S(ECART));
         }
     }

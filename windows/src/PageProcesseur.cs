@@ -61,11 +61,11 @@ namespace RamWatch
         private void DessinerCourbe(Graphics g, RectangleF carte)
         {
             Carte(g, carte, "Les 10 dernières minutes");
-            using (Font police = new Font(Charte.POLICE, 9f))
-                TexteADroite(g, Environment.ProcessorCount + " cœurs", police, Charte.TexteSecond, carte.Right - S(16), carte.Y + S(16));
+            Font police = Polices.Normale(9f);
+            TexteADroite(g, Environment.ProcessorCount + " cœurs", police, Charte.TexteSecond, carte.Right - S(16), carte.Y + S(16));
 
             RectangleF trace = new RectangleF(carte.X + S(52), carte.Y + S(48), carte.Width - S(52 + 16), carte.Height - S(48 + 18));
-            using (Font petite = new Font(Charte.POLICE, 8.5f))
+            Font petite = Polices.Normale(8.5f);
             using (Pen filet = new Pen(Charte.Nuit700))
                 foreach (int pct in new[] { 0, 50, 100 })
                 {
@@ -77,8 +77,7 @@ namespace RamWatch
             IList<int> points = _mesure.Recents;
             if (points.Count < 2)
             {
-                using (Font police = new Font(Charte.POLICE, 9.5f))
-                    Texte(g, "La courbe se remplit : un point toutes les 5 secondes.", police, Charte.TexteSecond, trace.X + S(16), trace.Y + trace.Height / 4 - S(10)); // entre deux lignes du quadrillage
+                Texte(g, "La courbe se remplit : un point toutes les 5 secondes.", Polices.Normale(9.5f), Charte.TexteSecond, trace.X + S(16), trace.Y + trace.Height / 4 - S(10)); // entre deux lignes du quadrillage
                 return;
             }
 
@@ -106,7 +105,7 @@ namespace RamWatch
             Carte(g, carte, "Ce qui calcule");
             List<GroupeProcessus> calculs = (_groupes() ?? new List<GroupeProcessus>())
                 .Where(a => a.Coeurs >= COEURS_VISIBLES).OrderByDescending(a => a.Coeurs).Take(NB_CALCULS).ToList();
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 if (calculs.Count == 0)
                 {
@@ -139,12 +138,12 @@ namespace RamWatch
             RectangleF texte = new RectangleF(carte.X + S(16), carte.Y + S(44), carte.Width - S(32), carte.Height - S(56));
             List<string> ralenties = _arbitre.LibellesEnEfficacite;
             string profil = _arbitre.Profil;
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 if (ralenties.Count > 0)
                 {
-                    using (Font grande = new Font(Charte.POLICE_GRASSE, 13f))
-                        Texte(g, ralenties.Count + (ralenties.Count > 1 ? " applis ralenties" : " appli ralentie"), grande, Charte.Texte, texte.X, texte.Y);
+                    Font grande = Polices.Grasse(13f);
+                    Texte(g, ralenties.Count + (ralenties.Count > 1 ? " applis ralenties" : " appli ralentie"), grande, Charte.Texte, texte.X, texte.Y);
                     Paragraphe(g, "Pendant le profil " + profil + " : " + Format.Enumeration(ralenties, NB_NOMS_EFFICACITE)
                         + ". Elles reprennent leur vitesse dès qu'elles servent.", police, Charte.TexteSecond,
                         new RectangleF(texte.X, texte.Y + S(30), texte.Width, texte.Height - S(30)));
@@ -165,7 +164,7 @@ namespace RamWatch
             List<GroupeProcessus> emballes = (_groupes() ?? new List<GroupeProcessus>())
                 .Where(a => _arbitre.DureeEmballe(a.Nom).TotalMinutes >= 1)
                 .OrderByDescending(a => _arbitre.DureeEmballe(a.Nom)).ToList();
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 if (emballes.Count == 0)
                 {

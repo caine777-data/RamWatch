@@ -181,14 +181,14 @@ namespace RamWatch
         {
             Dessin.Carte(g, r, S(12));
             if (titre == null) return;
-            using (Font police = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, titre, police, Charte.Texte, r.X + S(16), r.Y + S(14));
+            Texte(g, titre, Polices.Grasse(10.5f), Charte.Texte, r.X + S(16), r.Y + S(14));
         }
 
         /// <summary>Titre de page ; renvoie où commence ce qui le suit sur la ligne (sous-titre, pastille),
         /// mesuré sur le titre réel plutôt que placé à une distance fixe qui ne tient qu'avec une police.</summary>
         protected float TitrePage(Graphics g, string titre, float x, float y)
         {
-            using (Font police = new Font(Charte.POLICE_GRASSE, 15f))
+            Font police = Polices.Grasse(15f);
             {
                 Texte(g, titre, police, Charte.Texte, x, y);
                 return x + TextRenderer.MeasureText(titre, police).Width + S(16);
@@ -198,7 +198,7 @@ namespace RamWatch
         /// <summary>Bouton de la charte ; renvoie sa largeur. Un seul bouton principal (vert) par vue.</summary>
         protected float Bouton(Graphics g, string id, string texte, float x, float y, bool principal, bool actif, Action clic)
         {
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 Size t = TextRenderer.MeasureText(texte, police);
                 RectangleF r = new RectangleF(x, y, t.Width + S(28), S(32));
@@ -226,7 +226,7 @@ namespace RamWatch
             Dessin.Remplir(g, actif ? Charte.Vert : Charte.Nuit700, rail, S(11));
             float r = S(8), cx = actif ? rail.Right - S(11) : rail.X + S(11);
             using (Brush blanc = new SolidBrush(Color.White)) g.FillEllipse(blanc, cx - r, rail.Y + S(3), 2 * r, 2 * r);
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 Size t = TextRenderer.MeasureText(libelle, police);
                 Texte(g, libelle, police, Charte.TexteSecond, rail.X - S(10) - t.Width, y + S(7));
@@ -237,7 +237,7 @@ namespace RamWatch
         /// <summary>Pastille de la charte (fond Nuit 700) ; renvoie sa largeur.</summary>
         protected float Pastille(Graphics g, string texte, float x, float y, Color couleur)
         {
-            using (Font police = new Font(Charte.POLICE, 8.5f))
+            Font police = Polices.Normale(8.5f);
             {
                 Size t = TextRenderer.MeasureText(texte, police);
                 RectangleF r = new RectangleF(x, y, t.Width + S(16), S(22));
@@ -268,7 +268,7 @@ namespace RamWatch
         protected void HibouVide(Graphics g, float cx, float y, string phrase)
         {
             DessinHibou.Dessiner(g, new PointF(cx, y + S(40)), S(0.45f), 0, 0, 0, 0, 0f, 0f);
-            using (Font police = new Font(Charte.POLICE, 10f))
+            Font police = Polices.Normale(10f);
             {
                 Size t = TextRenderer.MeasureText(phrase, police);
                 Texte(g, phrase, police, Charte.TexteSecond, cx - t.Width / 2f, y + S(92));

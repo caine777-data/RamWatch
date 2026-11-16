@@ -39,8 +39,8 @@ namespace RamWatch
         {
             float x = zone.X + S(MARGE), largeur = zone.Width - 2 * S(MARGE);
             float apresTitre = TitrePage(g, "Réglages", x, zone.Y + S(20));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                Texte(g, "Chaque changement s'enregistre aussitôt.", police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
+            Font police = Polices.Normale(9.5f);
+            Texte(g, "Chaque changement s'enregistre aussitôt.", police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
 
             RectangleF visible = new RectangleF(x, zone.Y + S(64), largeur, zone.Bottom - S(MARGE) - zone.Y - S(64));
             float y = DebutDefilement(g, visible);
@@ -48,8 +48,8 @@ namespace RamWatch
             y = DessinerGeneral(g, x, y, l) + S(ECART);
             y = DessinerSeuils(g, x, y, l) + S(ECART);
             y = DessinerListes(g, x, y, l);
-            using (Font petite = new Font(Charte.POLICE, 9f))
-                Texte(g, "RamWatch " + Programme.VERSION, petite, Charte.TexteSecond, x, y + S(14));
+            Font petite = Polices.Normale(9f);
+            Texte(g, "RamWatch " + Programme.VERSION, petite, Charte.TexteSecond, x, y + S(14));
             FinDefilement(g, y + S(36));
         }
 
@@ -76,13 +76,13 @@ namespace RamWatch
         // Thème : trois choix côte à côte à droite, celui en cours en vert comme un interrupteur actif.
         private void LigneTheme(Graphics g, RectangleF carte, float y)
         {
-            using (Font police = new Font(Charte.POLICE, 10f)) Texte(g, "Thème", police, Charte.Texte, carte.X + S(16), y + S(6));
-            using (Font petite = new Font(Charte.POLICE, 9f))
-                Texte(g, "Automatique suit le mode clair ou sombre de Windows.", petite, Charte.TexteSecond, carte.X + S(16), y + S(27));
+            Texte(g, "Thème", Polices.Normale(10f), Charte.Texte, carte.X + S(16), y + S(6));
+            Font petite = Polices.Normale(9f);
+            Texte(g, "Automatique suit le mode clair ou sombre de Windows.", petite, Charte.TexteSecond, carte.X + S(16), y + S(27));
 
             string[] choix = { Charte.THEME_AUTO, Charte.THEME_CLAIR, Charte.THEME_SOMBRE };
             string enCours = _reglages.Theme ?? Charte.THEME_AUTO;
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 float[] largeurs = choix.Select(c => TextRenderer.MeasureText(c, police).Width + S(24)).ToArray();
                 float x = carte.Right - S(16) - largeurs.Sum() - S(4) * (choix.Length - 1);
@@ -106,8 +106,8 @@ namespace RamWatch
         {
             RectangleF ligne = new RectangleF(carte.X + S(8), y, carte.Width - S(16), S(50));
             if (Survol == id) Dessin.Remplir(g, Charte.Nuit700, ligne, S(8));
-            using (Font police = new Font(Charte.POLICE, 10f)) Texte(g, libelle, police, Charte.Texte, carte.X + S(16), y + S(6));
-            using (Font petite = new Font(Charte.POLICE, 9f)) Texte(g, explication, petite, Charte.TexteSecond, carte.X + S(16), y + S(27));
+            Texte(g, libelle, Polices.Normale(10f), Charte.Texte, carte.X + S(16), y + S(6));
+            Texte(g, explication, Polices.Normale(9f), Charte.TexteSecond, carte.X + S(16), y + S(27));
             RectangleF rail = new RectangleF(carte.Right - S(16 + 40), y + S(14), S(40), S(22));
             Dessin.Remplir(g, actif ? Charte.Vert : Charte.Nuit600, rail, S(11));
             float r = S(8), cx = actif ? rail.Right - S(11) : rail.X + S(11);
@@ -127,15 +127,15 @@ namespace RamWatch
             // En-têtes : une pastille de la couleur du niveau devant chaque colonne.
             string[] noms = { "orange", "rouge", "critique" };
             Color[] couleurs = { Charte.Ambre, Charte.Rouge, Charte.Rouge };
-            using (Font petite = new Font(Charte.POLICE, 9f))
-                for (int i = 0; i < 3; i++)
-                {
-                    float xc = xColonnes + i * S(LARGEUR_PAS + ECART_COLONNES);
-                    Size t = TextRenderer.MeasureText(noms[i], petite);
-                    float xt = xc + (S(LARGEUR_PAS) - t.Width - S(12)) / 2;
-                    using (Brush b = new SolidBrush(couleurs[i])) g.FillEllipse(b, xt, carte.Y + S(52), S(8), S(8));
-                    Texte(g, noms[i], petite, Charte.TexteSecond, xt + S(12), carte.Y + S(48));
-                }
+            Font petite = Polices.Normale(9f);
+            for (int i = 0; i < 3; i++)
+            {
+                float xc = xColonnes + i * S(LARGEUR_PAS + ECART_COLONNES);
+                Size t = TextRenderer.MeasureText(noms[i], petite);
+                float xt = xc + (S(LARGEUR_PAS) - t.Width - S(12)) / 2;
+                using (Brush b = new SolidBrush(couleurs[i])) g.FillEllipse(b, xt, carte.Y + S(52), S(8), S(8));
+                Texte(g, noms[i], petite, Charte.TexteSecond, xt + S(12), carte.Y + S(48));
+            }
 
             ValeursSeuils v = _reglages.Seuils;
             float yLigne = carte.Y + S(76);
@@ -160,7 +160,7 @@ namespace RamWatch
         private float LigneSeuils(Graphics g, RectangleF carte, float xColonnes, float y, string libelle, string unite,
             Func<int>[] lire, Action<int>[] ecrire)
         {
-            using (Font police = new Font(Charte.POLICE, 10f))
+            Font police = Polices.Normale(10f);
             {
                 Texte(g, libelle, police, Charte.Texte, carte.X + S(16), y + S(7));
                 for (int i = 0; i < lire.Length; i++)
@@ -179,7 +179,7 @@ namespace RamWatch
             RectangleF plus = new RectangleF(champ.Right - S(32), champ.Y, S(32), champ.Height);
             if (Survol == id + "-") Dessin.Remplir(g, Charte.Nuit600, RectangleF.Inflate(moins, -S(3), -S(3)), S(6));
             if (Survol == id + "+") Dessin.Remplir(g, Charte.Nuit600, RectangleF.Inflate(plus, -S(3), -S(3)), S(6));
-            using (Font police = new Font(Charte.POLICE, 10.5f))
+            Font police = Polices.Normale(10.5f);
             {
                 TextRenderer.DrawText(g, "−", police, Rectangle.Round(moins), Charte.Texte, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.PreserveGraphicsClipping);
                 TextRenderer.DrawText(g, "+", police, Rectangle.Round(plus), Charte.Texte, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.PreserveGraphicsClipping);
@@ -223,8 +223,8 @@ namespace RamWatch
         {
             if (dessiner)
             {
-                using (Font police = new Font(Charte.POLICE, 10f)) Texte(g, titre, police, Charte.Texte, x + S(16), y);
-                using (Font petite = new Font(Charte.POLICE, 9f)) Texte(g, explication, petite, Charte.TexteSecond, x + S(16), y + S(21));
+                Texte(g, titre, Polices.Normale(10f), Charte.Texte, x + S(16), y);
+                Texte(g, explication, Polices.Normale(9f), Charte.TexteSecond, x + S(16), y + S(21));
             }
             float xPuce = x + S(16), yPuce = y + S(46), droite = x + largeur - S(16);
             Dictionary<string, string> libelles = LibellesEnCours();
@@ -244,7 +244,7 @@ namespace RamWatch
         // Puce arrondie : une appli de la liste (clic : la retirer) ou « + Ajouter » en vert.
         private void Puce(Graphics g, string id, string texte, bool ajout, float xDebut, ref float x, ref float y, float droite, bool dessiner, Action clic)
         {
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             {
                 float l = TextRenderer.MeasureText(texte, police).Width + S(24);
                 // Passage à la ligne quand la puce ne tient plus, sauf en début de ligne (puce très longue).

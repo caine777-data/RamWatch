@@ -203,8 +203,8 @@ namespace RamWatch
             // Logo du hibou et nom, en haut du menu (charte § 6).
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.DrawImage(_logo, S(14), S(14), S(TAILLE_LOGO), S(TAILLE_LOGO));
-            using (Font nom = new Font(Charte.POLICE_GRASSE, 12f))
-                TextRenderer.DrawText(g, "RamWatch", nom, new Point((int)S(56), (int)S(22)), Charte.Texte, TextFormatFlags.NoPadding);
+            Font nom = Polices.Grasse(12f);
+            TextRenderer.DrawText(g, "RamWatch", nom, new Point((int)S(56), (int)S(22)), Charte.Texte, TextFormatFlags.NoPadding);
 
             float y = S(68);
             float yBas = ClientSize.Height - S(14) - 2 * S(HAUTEUR_RUBRIQUE);
@@ -227,20 +227,20 @@ namespace RamWatch
             // Pastille de compteur sur Conseils (charte § 7) : fond or, texte Nuit 950.
             int nb = r.Page == "Conseils" ? _nbConseils() : 0;
             if (nb > 0)
-                using (Font petite = new Font(Charte.POLICE_GRASSE, 8f))
-                {
-                    RectangleF pastille = new RectangleF(r.Zone.Right - S(34), r.Zone.Y + S(9), S(22), S(18));
-                    Dessin.Remplir(g, Charte.Or, pastille, S(9));
-                    TextRenderer.DrawText(g, nb.ToString(), petite, Rectangle.Round(pastille), Charte.EncreAplat,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                }
+            {
+                Font petite = Polices.Grasse(8f);
+                RectangleF pastille = new RectangleF(r.Zone.Right - S(34), r.Zone.Y + S(9), S(22), S(18));
+                Dessin.Remplir(g, Charte.Or, pastille, S(9));
+                TextRenderer.DrawText(g, nb.ToString(), petite, Rectangle.Round(pastille), Charte.EncreAplat,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
 
-            using (Font icone = new Font(Glyphes.NomPolice(), 11f))
-                TextRenderer.DrawText(g, r.Glyphe, icone, new Point((int)(r.Zone.X + S(14)), (int)(r.Zone.Y + S(10))),
-                    active ? Charte.OrTexte : Charte.TexteSecond, TextFormatFlags.NoPadding);
-            using (Font texte = new Font(Charte.POLICE, 10f))
-                TextRenderer.DrawText(g, r.Libelle, texte, new Point((int)(r.Zone.X + S(42)), (int)(r.Zone.Y + S(9))),
-                    active ? Charte.Texte : Charte.TexteSecond, TextFormatFlags.NoPadding);
+            Font icone = Polices.Icones(11f);
+            TextRenderer.DrawText(g, r.Glyphe, icone, new Point((int)(r.Zone.X + S(14)), (int)(r.Zone.Y + S(10))),
+                active ? Charte.OrTexte : Charte.TexteSecond, TextFormatFlags.NoPadding);
+            Font texte = Polices.Normale(10f);
+            TextRenderer.DrawText(g, r.Libelle, texte, new Point((int)(r.Zone.X + S(42)), (int)(r.Zone.Y + S(9))),
+                active ? Charte.Texte : Charte.TexteSecond, TextFormatFlags.NoPadding);
         }
 
 

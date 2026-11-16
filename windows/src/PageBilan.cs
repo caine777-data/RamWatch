@@ -43,8 +43,8 @@ namespace RamWatch
         {
             float x = zone.X + S(MARGE), largeur = zone.Width - 2 * S(MARGE);
             float apresTitre = TitrePage(g, "Bilan", x, zone.Y + S(20));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                Texte(g, "Les dernières 24 heures, mesurées sur ce PC", police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
+            Font police = Polices.Normale(9.5f);
+            Texte(g, "Les dernières 24 heures, mesurées sur ce PC", police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
 
             DessinerCartes(g, x, zone.Y + S(HAUT_CARTES), largeur);
             float yCourbe = zone.Y + S(HAUT_CARTES + HAUTEUR_CARTE + ECART);
@@ -73,17 +73,17 @@ namespace RamWatch
         private void Chiffre(Graphics g, RectangleF carte, string valeur, Color couleur, string libelle, string detail)
         {
             Carte(g, carte, null);
-            using (Font grande = new Font(Charte.POLICE_GRASSE, 20f)) Texte(g, valeur, grande, couleur, carte.X + S(16), carte.Y + S(10));
-            using (Font police = new Font(Charte.POLICE, 9.5f)) Texte(g, libelle, police, Charte.Texte, carte.X + S(16), carte.Y + S(50));
-            using (Font petite = new Font(Charte.POLICE, 9f))
-                TexteCoupe(g, detail, petite, Charte.TexteSecond, new RectangleF(carte.X + S(16), carte.Y + S(70), carte.Width - S(28), S(18)));
+            Texte(g, valeur, Polices.Grasse(20f), couleur, carte.X + S(16), carte.Y + S(10));
+            Texte(g, libelle, Polices.Normale(9.5f), Charte.Texte, carte.X + S(16), carte.Y + S(50));
+            Font petite = Polices.Normale(9f);
+            TexteCoupe(g, detail, petite, Charte.TexteSecond, new RectangleF(carte.X + S(16), carte.Y + S(70), carte.Width - S(28), S(18)));
         }
 
         private void DessinerCourbe(Graphics g, RectangleF carte)
         {
             Carte(g, carte, "Mémoire sur 24 heures");
             RectangleF cadre = new RectangleF(carte.X + S(56), carte.Y + S(52), carte.Width - S(56 + 20), carte.Height - S(52 + 64));
-            using (Font petite = new Font(Charte.POLICE, 8.5f))
+            Font petite = Polices.Normale(8.5f);
             {
                 // Graduations : 0, 50 et 100 %, une heure repère toutes les 3 h.
                 using (Pen filet = new Pen(Charte.Nuit700))
@@ -101,9 +101,9 @@ namespace RamWatch
 
                 if (_points.Count == 0)
                 {
-                    using (Font police = new Font(Charte.POLICE, 9.5f))
-                        Texte(g, "Pas encore de mesure : la courbe se remplit au fil de la journée, une mesure par minute.",
-                            police, Charte.TexteSecond, cadre.Left + S(16), cadre.Top + cadre.Height / 2 - S(10));
+                    Font police = Polices.Normale(9.5f);
+                    Texte(g, "Pas encore de mesure : la courbe se remplit au fil de la journée, une mesure par minute.",
+                        police, Charte.TexteSecond, cadre.Left + S(16), cadre.Top + cadre.Height / 2 - S(10));
                 }
                 else
                 {
@@ -173,7 +173,7 @@ namespace RamWatch
 
         private void DessinerLegende(Graphics g, float x, float y)
         {
-            using (Font police = new Font(Charte.POLICE, 9f))
+            Font police = Polices.Normale(9f);
             {
                 x = Repere(g, police, x, y, Charte.Vert, DashStyle.Solid, "Mémoire engagée");
                 x = Repere(g, police, x, y, Charte.TexteSecond, DashStyle.Solid, "RAM libre");

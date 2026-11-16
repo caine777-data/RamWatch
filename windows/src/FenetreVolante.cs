@@ -39,7 +39,13 @@ namespace RamWatch
         public const string Principale = ""; // ouvrir dans une nouvelle fenêtre : la grande fenêtre
 
         // Segoe Fluent Icons n'existe que sous Windows 11 ; Windows 10 a les mêmes codes dans MDL2.
-        public static string NomPolice()
+        // Choisie une fois : parcourir les polices installées coûte cher, et la grande fenêtre
+        // le refaisait pour chaque rubrique du menu à chaque seconde (audit 0.9.2).
+        private static readonly string _nomPolice = ChoisirPolice();
+
+        public static string NomPolice() { return _nomPolice; }
+
+        private static string ChoisirPolice()
         {
             using (System.Drawing.Text.InstalledFontCollection polices = new System.Drawing.Text.InstalledFontCollection())
             {
@@ -76,20 +82,12 @@ namespace RamWatch
             using (Graphics g = CreateGraphics()) Echelle = g.DpiX / 96f;
 
             // Tailles en points : Windows les convertit selon la mise à l'échelle de l'écran.
-            PoliceTitre = new Font(Charte.POLICE_GRASSE, 10.5f);
-            PoliceGrand = new Font(Charte.POLICE_GRASSE, 20f);
-            PoliceTexte = new Font(Charte.POLICE, 10f);
-            PolicePetite = new Font(Charte.POLICE, 8.5f);
-            PoliceIcones = new Font(Glyphes.NomPolice(), 11f);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            // Un avis est créé puis détruit à chaque alerte : on rend ses polices tout de suite.
-            if (disposing)
-                foreach (Font police in new[] { PoliceTitre, PoliceGrand, PoliceTexte, PolicePetite, PoliceIcones })
-                    if (police != null) police.Dispose();
-            base.Dispose(disposing);
+            // Prises dans le cache commun : un avis n'en crée plus et n'a rien à rendre en partant.
+            PoliceTitre = Polices.Grasse(10.5f);
+            PoliceGrand = Polices.Grasse(20f);
+            PoliceTexte = Polices.Normale(10f);
+            PolicePetite = Polices.Normale(8.5f);
+            PoliceIcones = Polices.Icones(11f);
         }
 
         // Fenêtre outil (absente d'Alt+Tab) avec ombre portée.

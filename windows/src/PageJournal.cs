@@ -63,8 +63,10 @@ namespace RamWatch
             float x = zone.X + S(MARGE), largeur = zone.Width - 2 * S(MARGE);
             TitrePage(g, "Journal", x, zone.Y + S(20)); // seul sur sa ligne, avec le bouton à droite
             float lBouton;
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                lBouton = System.Windows.Forms.TextRenderer.MeasureText("Ouvrir le fichier", police).Width + S(28);
+            {
+                Font bouton = Polices.Normale(9.5f);
+                lBouton = System.Windows.Forms.TextRenderer.MeasureText("Ouvrir le fichier", bouton).Width + S(28);
+            }
             Bouton(g, "fichier", "Ouvrir le fichier", x + largeur - lBouton, zone.Y + S(18), false, true, Journal.Ouvrir);
 
             RectangleF carte = new RectangleF(x, zone.Y + S(64), largeur, zone.Bottom - S(MARGE) - zone.Y - S(64));
@@ -78,8 +80,8 @@ namespace RamWatch
             RectangleF visible = RectangleF.Inflate(carte, -S(4), -S(8));
             float y = DebutDefilement(g, visible);
             DateTime jourCourant = DateTime.MinValue;
-            using (Font jourPolice = new Font(Charte.POLICE_GRASSE, 10f))
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font jourPolice = Polices.Grasse(10f);
+            Font police = Polices.Normale(9.5f);
             using (Pen filet = new Pen(Charte.Nuit700))
                 foreach (Entree e in _entrees)
                 {

@@ -165,7 +165,7 @@ namespace RamWatch
         private void DessinerEntete(Graphics g, float x, float y, float largeur, Func<float, float> s)
         {
             float apresTitre;
-            using (Font titre = new Font(Charte.POLICE_GRASSE, 15f))
+            Font titre = Polices.Grasse(15f);
             {
                 Texte(g, "Accueil", titre, Charte.Texte, x, y);
                 // La pastille suit le titre réel : une distance fixe ne tenait qu'avec une seule police.
@@ -173,7 +173,7 @@ namespace RamWatch
             }
 
             string profil = "Profil " + (_profil() ?? "Bureau");
-            using (Font petite = new Font(Charte.POLICE, 8.5f))
+            Font petite = Polices.Normale(8.5f);
             {
                 Size t = TextRenderer.MeasureText(profil, petite);
                 RectangleF pastille = new RectangleF(apresTitre, y + s(4), t.Width + s(16), s(22));
@@ -189,8 +189,8 @@ namespace RamWatch
             float r = s(8), cx = _reglages.ModeAuto ? rail.Right - s(11) : rail.X + s(11);
             using (Brush blanc = new SolidBrush(Color.White)) g.FillEllipse(blanc, cx - r, rail.Y + s(3), 2 * r, 2 * r);
             if (_focusInterrupteur) Dessin.Contour(g, Charte.VertClair, RectangleF.Inflate(_interrupteur, s(2), s(2)), s(8), s(2));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
-                Texte(g, "Mode automatique", police, Charte.TexteSecond, droite - s(170), y + s(7));
+            Font police = Polices.Normale(9.5f);
+            Texte(g, "Mode automatique", police, Charte.TexteSecond, droite - s(170), y + s(7));
         }
 
         private void DessinerEtat(Graphics g, EtatMemoire e, float x, float y, Func<float, float> s)
@@ -199,9 +199,9 @@ namespace RamWatch
                 : e.Niveau >= 2 ? "Le hibou s'alarme"
                 : e.Niveau == 1 ? "Le hibou est attentif"
                 : "Le hibou veille";
-            using (Font titre = new Font(Charte.POLICE_GRASSE, 13f))
-                Texte(g, phrase, titre, Charte.Texte, x, y);
-            using (Font police = new Font(Charte.POLICE, 10f))
+            Font titre = Polices.Grasse(13f);
+            Texte(g, phrase, titre, Charte.Texte, x, y);
+            Font police = Polices.Normale(10f);
             {
                 Ligne(g, police, Charte.Niveau(e.NiveauRam), "RAM libre : " + Format.Go(e.DisponibleOctets)
                     + " sur " + Format.Go(e.TotalPhysiqueOctets), x, y + s(38), s);
@@ -209,9 +209,9 @@ namespace RamWatch
                     + " sur " + Format.Go(e.LimiteCommitOctets), x, y + s(62), s);
                 // Le terme de Windows ne parle pas à un non-technicien : une phrase dit ce qu'il mesure
                 // et pourquoi il compte (retour de Cédric, 0.9.1). Lignes resserrées pour tenir dans la carte.
-                using (Font petite = new Font(Charte.POLICE, 8.5f))
-                    Texte(g, "Ce que les applis ont réservé. À 100 %, Windows refuse et une appli peut planter.",
-                        petite, Charte.TexteSecond, x + s(18), y + s(81));
+                Font petite = Polices.Normale(8.5f);
+                Texte(g, "Ce que les applis ont réservé. À 100 %, Windows refuse et une appli peut planter.",
+                    petite, Charte.TexteSecond, x + s(18), y + s(81));
                 Ligne(g, police, Charte.Nuit600, "Processeur : " + _processeur + " %", x, y + s(104), s);
                 string cause = e.Cause;
                 if (cause != null) Texte(g, cause, police, e.Niveau >= 2 ? Charte.RougeClair : Charte.AmbreTexte, x, y + s(130));
@@ -227,10 +227,10 @@ namespace RamWatch
         private void DessinerApplis(Graphics g, RectangleF carte, Func<float, float> s)
         {
             Dessin.Carte(g, carte, s(12));
-            using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, "Ce qui pèse", titre, Charte.Texte, carte.X + s(16), carte.Y + s(14));
+            Texte(g, "Ce qui pèse", Polices.Grasse(10.5f), Charte.Texte, carte.X + s(16), carte.Y + s(14));
             List<GroupeProcessus> applis = (_groupes() ?? new List<GroupeProcessus>()).Take(NB_APPLIS).ToList();
             float y = carte.Y + s(44);
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Font police = Polices.Normale(9.5f);
             using (Pen filet = new Pen(Charte.Nuit700))
                 foreach (GroupeProcessus a in applis)
                 {
@@ -247,10 +247,10 @@ namespace RamWatch
         private void DessinerGains(Graphics g, RectangleF carte, Func<float, float> s)
         {
             Dessin.Carte(g, carte, s(12));
-            using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, "Aujourd'hui", titre, Charte.Texte, carte.X + s(16), carte.Y + s(14));
-            using (Font grande = new Font(Charte.POLICE_GRASSE, 20f))
-                Texte(g, Format.Go(Math.Max(0, _durable)), grande, Charte.OrTexte, carte.X + s(16), carte.Y + s(44));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Texte(g, "Aujourd'hui", Polices.Grasse(10.5f), Charte.Texte, carte.X + s(16), carte.Y + s(14));
+            Font grande = Polices.Grasse(20f);
+            Texte(g, Format.Go(Math.Max(0, _durable)), grande, Charte.OrTexte, carte.X + s(16), carte.Y + s(44));
+            Font police = Polices.Normale(9.5f);
             {
                 Texte(g, "rendus durablement", police, Charte.TexteSecond, carte.X + s(16), carte.Y + s(86));
                 Texte(g, Format.Go(_temporaire) + " dégonflés, temporaires", police, Charte.TexteSecond, carte.X + s(16), carte.Y + s(112));
@@ -260,8 +260,8 @@ namespace RamWatch
         private void DessinerActions(Graphics g, RectangleF carte, Func<float, float> s)
         {
             Dessin.Carte(g, carte, s(12));
-            using (Font titre = new Font(Charte.POLICE_GRASSE, 10.5f)) Texte(g, "Dernières actions", titre, Charte.Texte, carte.X + s(16), carte.Y + s(14));
-            using (Font police = new Font(Charte.POLICE, 9.5f))
+            Texte(g, "Dernières actions", Polices.Grasse(10.5f), Charte.Texte, carte.X + s(16), carte.Y + s(14));
+            Font police = Polices.Normale(9.5f);
             {
                 if (_actions.Length == 0)
                 {
