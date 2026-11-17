@@ -69,7 +69,8 @@ RamWatch/
 ## État
 - 2026-11-17 : version Mac 0.2.0 écrite (étapes 0.1 et 0.2 du cadrage), pas encore passée par la CI macOS ni essayée sur un Mac. Détail et choix à faire valider : `mac/CADRAGE.md` § 8.
   - 47 tests verts sous Windows, ruff propre. Contrôlé en faussant trois règles (3 échecs). Un vrai défaut trouvé par les tests : le contrôle d'une fermeture, limité à un par seconde, sautait l'échéance des 10 s.
-  - Pas vérifié : tout ce qui touche AppKit et ctypes (lecture du système, dessin, clics, LaunchAgent réel, .dmg). C'est le rôle du premier run de `mac.yml`, puis de l'essai de Cédric.
+  - CI macOS verte sur la branche `mac-0.2` (run 44089577377, commit dc1fab6) : 55 tests passés dont les 8 propres à macOS, `RamWatch.app --verifier` lit le vrai Mac, `RamWatch-macOS.dmg` (10 Mo) et captures du panneau (sombre, clair, fermetures) en artefacts. Le premier run a été refusé par GitHub (`macos-14` plus servi) : runner passé à `macos-latest`. Les captures ont montré le bouton Forcer qui chevauchait la ligne d'état, corrigé.
+  - Pas vérifié : les clics réels, le menu, le LaunchAgent à la connexion, l'ouverture du .dmg non signé. C'est l'essai de Cédric sur son Mac. Branche non fusionnée dans `main`, aucun tag.
 - 2026-11-07 : mesure faite, conception validée.
 - 2026-11-07 : prototype Windows 0.1.0 (étape 1 du cahier) compilé et testé. Icône anneau dynamique, panneau sombre et clair, trois plus gros processus avec leur inactivité, Dégonfler (testé sur Edge : 1,6 Go rendus), Fermer avec forçage après 10 s (testé sur la Table des caractères). RamWatch occupe 30 Mo privés.
 
