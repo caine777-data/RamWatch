@@ -183,7 +183,7 @@ class VuePanneau(NSView):
 
     @objc.python_method
     def _bouton_forcer(self, p, g: Groupe, y):
-        x, yb, largeur = LARGEUR - MARGE - 64, y + 13, 64
+        x, yb, largeur = LARGEUR - MARGE - 64, y + 6, 64  # au-dessus de la ligne d'état, écrite à y + 34
         fond = p["nuit600"] if self._est_survole((x, yb, largeur, 24)) else p["nuit900"]
         rectangle_arrondi(x, yb, largeur, 24, 8, p["nuit700"])  # bouton secondaire : contour Nuit 700
         rectangle_arrondi(x + 1, yb + 1, largeur - 2, 22, 7, fond)
