@@ -57,7 +57,7 @@ Chaque étape : tests verts sur la CI macOS, .dmg téléchargeable, puis essai s
 ## 7. Décisions de Cédric (2026-11-16)
 
 1. **Interface : PyObjC seul.** Icône, panneau et fenêtres dans la boucle Cocoa ; pystray et CustomTkinter, prévus au cahier § 2, sont abandonnés pour le Mac. Dépendances : `pyobjc-framework-Cocoa`, `psutil` ; le reste en `ctypes` (`libproc`, `sysctl`).
-2. **Mac d'essai : oui, puce Apple.** Le build de la CI (runner `macos-14`, arm64) suffit ; pas de build Intel pour l'instant.
+2. **Mac d'essai : oui, puce Apple.** Le build de la CI (runner `macos-latest`, arm64) suffit ; pas de build Intel pour l'instant.
 3. **Départ : 0.1 puis 0.2 d'affilée**, puis essai de Cédric sur son Mac avant la 0.3.
 
 ## 8. Réalisation (2026-11-17)

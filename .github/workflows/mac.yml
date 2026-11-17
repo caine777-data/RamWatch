@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   construire:
-    runs-on: macos-14   # arm64 : le Mac d'essai est à puce Apple (cadrage § 7)
+    runs-on: macos-latest   # puce Apple (arm64), comme le Mac d'essai ; macos-14 n'est plus servi par GitHub (2026-11-17)
     defaults:
       run:
         working-directory: mac

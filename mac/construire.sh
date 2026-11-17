@@ -1,6 +1,6 @@
 #!/bin/bash
 # Construit RamWatch pour Mac : icône .icns, RamWatch.app (PyInstaller), puis RamWatch-macOS.dmg.
-# À lancer depuis mac/ sur un Mac (la CI le fait sur macos-14), après :
+# À lancer depuis mac/ sur un Mac (la CI le fait sur macos-latest), après :
 #   python -m pip install -r requirements-dev.txt
 # Résultat : mac/dist/RamWatch.app et mac/dist/RamWatch-macOS.dmg.
 

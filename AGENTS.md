@@ -22,7 +22,7 @@ RamWatch/
 - GitHub privé `caine777-data/RamWatch` (branche `main`), créé le 2026-11-07.
 - Workflow `.github/workflows/windows.yml` : il construit l'exe et l'installeur à chaque envoi et les dépose dans les artefacts. Un tag `vX.Y.Z`, qui doit être égal à `VERSION` dans `Programme.cs`, publie la release avec l'installeur.
 - Premier run (commit 5de2b1e) réussi. Avertissement sans conséquence : `checkout@v4` et `upload-artifact@v4` tournent sous Node 20, qui est déprécié. Il faudra passer à leurs versions suivantes quand elles seront confirmées.
-- Workflow `.github/workflows/mac.yml` (runner `macos-14`, puce Apple) : tests pytest, `RamWatch.app` et `RamWatch-macOS.dmg`, captures du panneau, le tout dans les artefacts. Il tourne sur `main` et les branches `mac-*` quand `mac/` change. Un tag `mac-vX.Y.Z`, égal à `VERSION` de `mac/ramwatch/__init__.py`, publie une préversion avec le .dmg. Ne jamais poser un tag `v*` pour le Mac : il lancerait la release Windows.
+- Workflow `.github/workflows/mac.yml` (runner `macos-latest`, puce Apple) : tests pytest, `RamWatch.app` et `RamWatch-macOS.dmg`, captures du panneau, le tout dans les artefacts. Il tourne sur `main` et les branches `mac-*` quand `mac/` change. Un tag `mac-vX.Y.Z`, égal à `VERSION` de `mac/ramwatch/__init__.py`, publie une préversion avec le .dmg. Ne jamais poser un tag `v*` pour le Mac : il lancerait la release Windows.
 - Exclus du dépôt : `windows/build/` et `outils/releves/` (applis du poste de Cédric).
 
 ## Règles techniques

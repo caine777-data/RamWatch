@@ -1,7 +1,7 @@
 """
 Tests qui demandent un vrai macOS : lecture du système et rendu de l'interface.
 
-Ils tournent sur la CI (runner macos-14, puce Apple) et sont sautés ailleurs. Le rendu
+Ils tournent sur la CI (runner macos-latest, puce Apple) et sont sautés ailleurs. Le rendu
 du panneau et de l'icône est enregistré en PNG dans RAMWATCH_CAPTURES (artefact de la CI) :
 c'est ce qui permet de vérifier le dessin sans Mac sous la main.
 """
