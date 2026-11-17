@@ -15,19 +15,20 @@ RamWatch/
   outils/mesure-ram.ps1   mesure sur une journée + rapport (PowerShell 5.1)
   outils/releves/         relevés CSV du 6 au 7/11/2026
   windows/                appli C# (à créer)
-  mac/                    appli Python (à créer)
+  mac/                    appli Python (PyObjC), voir mac/LISEZMOI.md et mac/CADRAGE.md
 ```
 
 ## Dépôt
 - GitHub privé `caine777-data/RamWatch` (branche `main`), créé le 2026-11-07.
 - Workflow `.github/workflows/windows.yml` : il construit l'exe et l'installeur à chaque envoi et les dépose dans les artefacts. Un tag `vX.Y.Z`, qui doit être égal à `VERSION` dans `Programme.cs`, publie la release avec l'installeur.
 - Premier run (commit 5de2b1e) réussi. Avertissement sans conséquence : `checkout@v4` et `upload-artifact@v4` tournent sous Node 20, qui est déprécié. Il faudra passer à leurs versions suivantes quand elles seront confirmées.
+- Workflow `.github/workflows/mac.yml` (runner `macos-14`, puce Apple) : tests pytest, `RamWatch.app` et `RamWatch-macOS.dmg`, captures du panneau, le tout dans les artefacts. Il tourne sur `main` et les branches `mac-*` quand `mac/` change. Un tag `mac-vX.Y.Z`, égal à `VERSION` de `mac/ramwatch/__init__.py`, publie une préversion avec le .dmg. Ne jamais poser un tag `v*` pour le Mac : il lancerait la release Windows.
 - Exclus du dépôt : `windows/build/` et `outils/releves/` (applis du poste de Cédric).
 
 ## Règles techniques
 - Windows : C# 5 seulement (`csc.exe` de .NET Framework 4, `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). Pas de `$"..."`, de `?.` ni de `=>` sur les membres. Les fichiers `.cs` en UTF-8 avec BOM. Appeler `SetProcessDPIAware` au démarrage.
 - Les scripts `.ps1` livrés visent Windows PowerShell 5.1 et sont en UTF-8 avec BOM.
-- Mac : Python, toujours `python -m pip install`.
+- Mac : Python 3.12, toujours `python -m pip install`. PyObjC seul pour l'interface (pas de pystray ni CustomTkinter, cadrage § 7). Les règles et fichiers (`horloge`, `seuils`, `format`, `niveaux`, `groupes`, `detecteurs`, `fermetures`, `journal`, `historique`, `reglages`, `demarrage`) n'importent ni AppKit ni ctypes : ils se testent sous Windows. Dans une sous-classe de `NSObject` ou `NSView`, toute méthode Python qui n'est pas un sélecteur Objective-C porte `@objc.python_method`, sinon PyObjC refuse la classe. Constantes d'AppKit plutôt que des nombres (`NSTextAlignmentCenter` vaut 1 sur puce Apple, 2 sur Intel).
 - Commentaires en français, qui expliquent le pourquoi.
 - Le mode automatique ne tue jamais un processus de force et ne touche jamais une appli protégée (cahier § 5.2).
 - Numéro de version dans une constante, affiché dans « À propos ». Correctif : dernier chiffre. Fonctionnalité : chiffre du milieu.
@@ -60,7 +61,15 @@ RamWatch/
 - Pour vérifier qu'un nouveau test sait échouer : fausser la règle visée, relancer, rétablir.
 - Vérification sans clic : charger l'exe par réflexion depuis PowerShell 5.1 lancé en `-STA` (types internes, `BindingFlags NonPublic`). On peut fabriquer un `EtatMemoire` simulé (champs publics) et appeler `Arbitre.Evaluer` deux fois. Pour capturer un panneau non affiché, appeler `OnPaint` sur un `Bitmap`. Un avis affiché se capture avec `PrintWindow`. L'appli de test ne doit pas être au premier plan, sinon elle est protégée. Utiliser la Table des caractères (`charmap`), jamais le Bloc-notes, qui s'ouvre en onglet dans la fenêtre de l'utilisateur.
 
+## Mac : tester et construire
+- `cd mac`, `python -m pip install -r requirements-dev.txt`, `python -m pytest` (sous Windows : 47 tests, 8 sautés car propres à macOS). Lint : `python -m ruff check --isolated --line-length 130 --select E,F,W,B,UP ramwatch tests lancer.py`.
+- Sur Mac : `python -m ramwatch` lance l'appli, `--verifier` fait un relevé et quitte, `--panneau` ouvre le panneau au lancement ; `bash construire.sh` produit `dist/RamWatch-macOS.dmg`.
+- Les tests écrivent dans un dossier temporaire (`RAMWATCH_DOSSIER`, `RAMWATCH_AGENTS`), vérifié par `tests/conftest.py`. `RAMWATCH_CAPTURES` reçoit les PNG du panneau et de l'icône.
+
 ## État
+- 2026-11-17 : version Mac 0.2.0 écrite (étapes 0.1 et 0.2 du cadrage), pas encore passée par la CI macOS ni essayée sur un Mac. Détail et choix à faire valider : `mac/CADRAGE.md` § 8.
+  - 47 tests verts sous Windows, ruff propre. Contrôlé en faussant trois règles (3 échecs). Un vrai défaut trouvé par les tests : le contrôle d'une fermeture, limité à un par seconde, sautait l'échéance des 10 s.
+  - Pas vérifié : tout ce qui touche AppKit et ctypes (lecture du système, dessin, clics, LaunchAgent réel, .dmg). C'est le rôle du premier run de `mac.yml`, puis de l'essai de Cédric.
 - 2026-11-07 : mesure faite, conception validée.
 - 2026-11-07 : prototype Windows 0.1.0 (étape 1 du cahier) compilé et testé. Icône anneau dynamique, panneau sombre et clair, trois plus gros processus avec leur inactivité, Dégonfler (testé sur Edge : 1,6 Go rendus), Fermer avec forçage après 10 s (testé sur la Table des caractères). RamWatch occupe 30 Mo privés.
 
@@ -196,5 +205,5 @@ RamWatch/
 
 ## Prochaine étape
 Deux chantiers ouverts, dont Cédric choisit l'ordre :
-- Étape 5 : la version Mac en Python, dans `mac/`, avec l'icône `.icns` tirée des mêmes SVG.
+- Étape 5 : la version Mac. 0.1 et 0.2 écrites le 2026-11-17 (`mac/`). Suite : faire tourner `mac.yml` (branche `mac-*` ou tag `mac-v0.2.0`, avec l'accord de Cédric), corriger ce que la CI macOS révèle, essai de Cédric sur son Mac, puis la 0.3 (mode automatique).
 - Étape 7 : gratuit + Pro (cahier § 11, décidé le 2026-11-07). D'abord la licence dans l'appli (Gratuit, Essai de 14 jours, Pro, clé Lemon Squeezy), puis l'empaquetage MSIX pour le Microsoft Store. Prix exact à fixer par Cédric (proposé : 5 à 7 €, achat unique). Aucune vente avant la micro-entreprise et l'accord de la DRH.

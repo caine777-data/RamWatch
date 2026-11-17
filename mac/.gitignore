@@ -1,0 +1,6 @@
+# Produits de construction et caches de Python : jamais dans le dépôt.
+build/
+dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

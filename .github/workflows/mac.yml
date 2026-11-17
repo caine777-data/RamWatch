@@ -1,0 +1,78 @@
+# Construit RamWatch pour Mac : tests, RamWatch.app et RamWatch-macOS.dmg (puce Apple).
+#
+# - À chaque envoi touchant mac/ (sur main ou une branche mac-*), et sur demande : tests,
+#   construction, puis le .dmg et les captures du panneau dans les artefacts du run.
+# - Sur un tag mac-vX.Y.Z : la même chose, puis une préversion GitHub avec le .dmg, après
+#   avoir vérifié que le tag correspond à VERSION de mac/ramwatch/__init__.py.
+#   Les tags v* restent à Windows (windows.yml) : les deux numérotations sont séparées.
+
+name: Mac
+
+on:
+  push:
+    branches: [main, 'mac-*']
+    tags: ['mac-v*']
+    paths: ['mac/**', '.github/workflows/mac.yml']
+  pull_request:
+    paths: ['mac/**', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # nécessaire pour créer la préversion sur un tag
+
+jobs:
+  construire:
+    runs-on: macos-14   # arm64 : le Mac d'essai est à puce Apple (cadrage § 7)
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Installer les dépendances
+        run: python -m pip install -r requirements-dev.txt
+
+      # Avant toute construction : une règle cassée ne doit jamais partir dans un .dmg.
+      # Les captures du panneau et de l'icône servent à vérifier le dessin sans Mac.
+      - name: Lancer les tests
+        env:
+          RAMWATCH_CAPTURES: ${{ github.workspace }}/mac/dist/captures
+        run: python -m pytest -v
+
+      - name: Installer rsvg-convert (icône nette depuis le SVG)
+        run: brew install librsvg
+
+      - name: Construire l'appli et le .dmg
+        run: bash construire.sh
+
+      # L'appli construite doit démarrer et lire le Mac : un module oublié par PyInstaller casse ici.
+      - name: Vérifier l'appli construite
+        run: dist/RamWatch.app/Contents/MacOS/RamWatch --verifier
+
+      - name: Vérifier que le tag correspond à la version du code
+        if: startsWith(github.ref, 'refs/tags/mac-v')
+        run: |
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ramwatch/__init__.py)
+          if [ "mac-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version du code ($version)."
+            exit 1
+          fi
+
+      - name: Déposer le .dmg et les captures
+        uses: actions/upload-artifact@v7
+        with:
+          name: RamWatch-macOS
+          path: |
+            mac/dist/RamWatch-macOS.dmg
+            mac/dist/captures/*.png
+          if-no-files-found: error
+
+      - name: Publier la préversion
+        if: startsWith(github.ref, 'refs/tags/mac-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/RamWatch-macOS.dmg --prerelease --title "RamWatch Mac $GITHUB_REF_NAME" --generate-notes

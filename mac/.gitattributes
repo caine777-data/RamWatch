@@ -1,0 +1,2 @@
+# Scripts lancés sur macOS : fins de ligne Unix, même si le dépôt passe par Windows.
+*.sh text eol=lf
