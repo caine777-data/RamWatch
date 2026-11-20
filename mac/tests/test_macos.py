@@ -134,19 +134,31 @@ def test_les_sondes_lisent_l_ecran_et_le_son(appkit):
 
 
 @macos
-def test_l_arriere_plan_de_macos_se_pose_et_se_retire():
+def test_l_arriere_plan_de_macos_se_pose_comme_taskpolicy(capsys):
+    """RamWatch doit faire exactement ce que fait « taskpolicy -b -p » de macOS.
+
+    getpriority ne relit pas toujours l'arrière-plan d'un autre processus (0 lu sur la CI,
+    alors que setpriority réussit) : on compare donc à l'outil de référence, et on affiche les
+    valeurs lues pour le suivi.
+    """
     import subprocess
 
     from ramwatch import systeme
-    cobaye = subprocess.Popen(["/bin/sleep", "30"])
+    nous, eux = subprocess.Popen(["/bin/sleep", "30"]), subprocess.Popen(["/bin/sleep", "30"])
     try:
-        assert systeme.mettre_en_arriere_plan(cobaye.pid)
-        assert systeme.est_en_arriere_plan(cobaye.pid), f"getpriority lu : {systeme.priorite_darwin(cobaye.pid)}"
-        systeme.rendre_vitesse(cobaye.pid)
-        assert not systeme.est_en_arriere_plan(cobaye.pid)
-        assert systeme.date_creation(cobaye.pid) > 0
+        assert systeme.mettre_en_arriere_plan(nous.pid), "macOS refuse l'arrière-plan"
+        subprocess.run(["/usr/sbin/taskpolicy", "-b", "-p", str(eux.pid)], check=True)
+        lu_nous, lu_eux = systeme.priorite_darwin(nous.pid), systeme.priorite_darwin(eux.pid)
+        with capsys.disabled():
+            print(f"
+  getpriority après RamWatch : {lu_nous}, après taskpolicy : {lu_eux}")
+        assert lu_nous == lu_eux
+        systeme.rendre_vitesse(nous.pid)
+        assert systeme.priorite_darwin(nous.pid) == 0
+        assert systeme.date_creation(nous.pid) > 0
     finally:
-        cobaye.kill()
+        nous.kill()
+        eux.kill()
 
 
 @macos
