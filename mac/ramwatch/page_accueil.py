@@ -86,7 +86,8 @@ class PageAccueil(Page):
         seuils = self.d.reglages.seuils
         # Espace fine insécable avant « % » : le chiffre tient dans l'œil sans toucher l'anneau.
         hibou.dessiner(x + 150, haut + HAUTEUR_HERO / 2, 1.0, self._gauche, self._droite,
-                       e.niveau_libre(seuils), e.niveau_pression(), self._paupieres, self._eclat, f"{round(self._gauche)} %", f"{round(self._droite)} %")
+                       e.niveau_libre(seuils), e.niveau_pression(), self._paupieres, self._eclat,
+                       f"{round(self._gauche)} %", f"{round(self._droite)} %")
         self._etat(e, x + 300, haut + 36, largeur - 316)
 
         y_rangee = haut + HAUTEUR_HERO + ECART
