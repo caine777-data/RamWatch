@@ -141,7 +141,7 @@ def test_l_arriere_plan_de_macos_se_pose_et_se_retire():
     cobaye = subprocess.Popen(["/bin/sleep", "30"])
     try:
         assert systeme.mettre_en_arriere_plan(cobaye.pid)
-        assert systeme.est_en_arriere_plan(cobaye.pid)
+        assert systeme.est_en_arriere_plan(cobaye.pid), f"getpriority lu : {systeme.priorite_darwin(cobaye.pid)}"
         systeme.rendre_vitesse(cobaye.pid)
         assert not systeme.est_en_arriere_plan(cobaye.pid)
         assert systeme.date_creation(cobaye.pid) > 0

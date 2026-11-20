@@ -215,10 +215,16 @@ def rendre_vitesse(pid: int) -> None:
     _setpriority(pid, PRIO_DARWIN_NORMAL)
 
 
-def est_en_arriere_plan(pid: int) -> bool:
-    """Lu par getpriority : sert aux tests sur un vrai Mac."""
+def priorite_darwin(pid: int) -> int:
+    """Valeur brute de getpriority(PRIO_DARWIN_PROCESS) : 0 au premier plan (-1 : erreur)."""
     libc = ctypes.CDLL(None, use_errno=True)
-    return libc.getpriority(PRIO_DARWIN_PROCESS, pid) == 1
+    return libc.getpriority(PRIO_DARWIN_PROCESS, pid)
+
+
+def est_en_arriere_plan(pid: int) -> bool:
+    """Sert aux tests sur un vrai Mac. Selon la version du noyau, la valeur lue est 1 ou
+    PRIO_DARWIN_BG elle-même : tout nombre positif veut dire « en arrière-plan »."""
+    return priorite_darwin(pid) > 0
 
 
 def date_creation(pid: int) -> int:
