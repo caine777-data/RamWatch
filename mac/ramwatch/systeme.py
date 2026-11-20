@@ -168,10 +168,13 @@ class LecteurProcessus:
 class ProcesseurTotal:
     """Occupation totale du processeur, en %, entre deux relevés et en moyenne par minute."""
 
+    NB_POINTS = 120  # 10 min de courbe à un relevé toutes les 5 s (page Processeur)
+
     def __init__(self) -> None:
         self._avant = psutil.cpu_times()
         self._debut_minute = self._avant
         self.total = 0
+        self.recents: list[int] = []  # du plus ancien au plus récent
 
     @staticmethod
     def _pourcent(debut, fin) -> int:
@@ -183,6 +186,8 @@ class ProcesseurTotal:
         maintenant = psutil.cpu_times()
         self.total = max(0, self._pourcent(self._avant, maintenant))
         self._avant = maintenant
+        self.recents.append(self.total)
+        del self.recents[: -self.NB_POINTS]
         return self.total
 
     def moyenne_depuis_dernier_appel(self) -> int:

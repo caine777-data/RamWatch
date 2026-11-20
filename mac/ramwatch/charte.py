@@ -13,6 +13,7 @@ THEME_AUTO, THEME_CLAIR, THEME_SOMBRE = "Automatique", "Clair", "Sombre"
 # Aplats : identiques dans les deux thèmes.
 VERT_VEILLEUR = 0x1D9E75
 OR = 0xE8C468
+VERT_CLAIR_APLAT = 0x5DCAA5  # survol du bouton principal (charte § 7)
 AMBRE = 0xEF9F27
 ROUGE_APLAT = 0xE24B4A
 ENCRE_APLAT = 0x0F1524  # texte posé sur un aplat (bouton vert : jamais de blanc, contraste 3,4)

@@ -198,3 +198,88 @@ def test_les_avis_se_dessinent(appkit, tmp_path, forme):
     fenetre.capturer(str(sortie))
     fenetre.abandonner()
     assert sortie.stat().st_size > 3000
+
+# --- Grande fenêtre (0.4) ---------------------------------------------------------------
+
+
+class _ProcesseurFictif:
+    total = 23
+    recents = [10 + (i * 7) % 60 for i in range(120)]
+
+
+class _ArbitreFictif:
+    profil = "Création"
+    libelles_en_efficacite = ["Mail"]
+
+    def en_efficacite(self, nom):
+        return nom == "Mail"
+
+    def duree_emballe(self, nom):
+        return timedelta(minutes=14) if nom == "Spotlight Helper" else timedelta(0)
+
+    def est_grosse_tache(self, nom):
+        return False
+
+    def redemarrer(self, g):
+        pass
+
+
+def _fenetre_fictive(theme):
+    from datetime import datetime
+
+    from ramwatch import historique, journal
+    from ramwatch.appli import creer_fenetre
+    from ramwatch.fermetures import SuiviFermetures
+    from ramwatch.niveaux import PRESSION_ELEVEE, EtatMemoire
+    from ramwatch.pages import Donnees
+    from ramwatch.reglages import Reglages
+    reglages = Reglages({"Theme": theme, "ModeAuto": True})
+    reglages.ajouter_jamais("Mail")
+    reglages.ajouter_sacrifiable("Microsoft Teams")
+    reglages.basculer_avant_de_jouer("Google Chrome")
+    # 24 h d'historique : une mesure toutes les 5 min, deux pics, un gain durable.
+    lignes, debut = [], datetime.now() - timedelta(hours=23)
+    for i in range(23 * 12):
+        quand = debut + timedelta(minutes=5 * i)
+        pression = 55 + (35 if 100 <= i < 112 else 0) + (40 if 200 <= i < 206 else 0) + (i * 13) % 9
+        lignes.append(f"M;{quand:%Y-%m-%dT%H:%M:%S};{min(pression, 98)};{100 - min(pression, 98)};"
+                      f"{(2 + i % 5) * 1024 * MO};{16 * 1024 * MO};{'Google Chrome' if i < 150 else 'ComfyUI'};"
+                      f"{(3 + i % 4) * 1024 * MO};{20 + i % 30}")
+    lignes.append(f"G;{datetime.now() - timedelta(hours=2):%Y-%m-%dT%H:%M:%S};1;Fermeture;Microsoft Teams;{1800 * MO}")
+    historique.chemin().write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    journal.ecrire("Démarrage", "RamWatch", "version Mac 0.4.0")
+    journal.ecrire("Fermé", "Microsoft Teams", "1,8 Go libérés")
+    journal.ecrire("Sans réponse", "Pages", "rien n'est fermé, nouvelle demande dans 30 min au plus tôt")
+    applis = []
+    for nom, mo, coeurs, minutes in (("Google Chrome", 4200, 0.3, 0), ("ComfyUI", 3900, 1.2, 2),
+                                     ("Microsoft Teams", 1800, 0.0, 47),
+                                     ("Mail", 640, 0.0, 130), ("Spotlight Helper", 300, 1.0, 20), ("Notes", 210, 0.0, 300)):
+        g = groupe(nom, mo, coeurs)
+        g.inactivite = timedelta(minutes=minutes)
+        applis.append(g)
+    suivi = SuiviFermetures(lambda g: True, lambda g: None, lambda g: 1, reglages)
+    donnees = Donnees(reglages=reglages, etat=EtatMemoire(PRESSION_ELEVEE, 24, 3 * 1024 * MO, 4 * 1024 * MO, 16 * 1024 * MO),
+                      niveau=1, groupes=applis, processeur=_ProcesseurFictif(), arbitre=_ArbitreFictif(), suivi=suivi,
+                      clair=theme == "Clair")
+    return creer_fenetre(donnees)
+
+
+@macos
+@pytest.mark.parametrize("theme", ["Sombre", "Clair"])
+def test_les_pages_de_la_grande_fenetre_se_dessinent(appkit, tmp_path, theme):
+    fenetre = _fenetre_fictive(theme)
+    fenetre.appliquer_theme()
+    for nom in ("Accueil", "Applis", "Processeur", "Bilan", "Conseils", "Journal", "Réglages"):
+        sortie = dossier_captures(tmp_path) / f"fenetre-{nom.lower().replace('é', 'e')}-{theme.lower()}.png"
+        fenetre.capturer(str(sortie), nom)
+        assert sortie.stat().st_size > 20000, nom
+
+
+@macos
+def test_les_pages_vides_ne_plantent_pas(appkit, tmp_path):
+    from ramwatch.appli import creer_fenetre
+    from ramwatch.pages import Donnees
+    from ramwatch.reglages import Reglages
+    fenetre = creer_fenetre(Donnees(reglages=Reglages()))
+    for nom in ("Accueil", "Applis", "Processeur", "Bilan", "Conseils", "Journal", "Réglages"):
+        fenetre.capturer(str(tmp_path / f"vide-{len(nom)}.png"), nom)

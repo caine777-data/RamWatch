@@ -26,10 +26,19 @@ from .arbitre import Arbitre, Branchements
 from .avis import Avis
 from .detecteurs import DetecteurEmballes, DetecteurFuites
 from .efficacite import ModeEfficacite
+from .fenetre import FenetrePrincipale
 from .groupes import Groupe, SuiviActivite, plus_grosses
 from .icone import anneau_barre
 from .menus import Menu
 from .modejeu import ModeJeu
+from .page_accueil import PageAccueil
+from .page_applis import PageApplis
+from .page_bilan import PageBilan
+from .page_conseils import PageConseils
+from .page_journal import PageJournal
+from .page_processeur import PageProcesseur
+from .page_reglages import PageReglages
+from .pages import Donnees
 from .niveaux import EtatMemoire
 from .panneau import ControleurPanneau
 from .pilotes import GestionPilotes
@@ -65,9 +74,23 @@ class Controleur(NSObject):
         self.arbitre = creer_arbitre(self.reglages, self.avis, lambda: self.premier_plan)
         self.mode_jeu = ModeJeu(self.reglages, actions.fermer, actions.relancer, sondes.lire_contexte,
                                 self.avis.information)
-        self.panneau = ControleurPanneau(self.reglages, ouvrir_journal, self.arbitre.apres_fermeture_manuelle,
-                                         self.basculer_mode_auto)
+        self.panneau = ControleurPanneau(self.reglages, lambda: self.montrer_page("Journal"),
+                                         self.arbitre.apres_fermeture_manuelle, self.basculer_mode_auto)
+        self.donnees = Donnees(
+            reglages=self.reglages, processeur=self.processeur, arbitre=self.arbitre, suivi=self.panneau.suivi,
+            fermer=self.panneau.fermer, forcer=self.panneau.forcer, redemarrer=self.arbitre.redemarrer,
+            basculer_mode_auto=self.basculer_mode_auto, ouvrir_journal=ouvrir_journal, icone=self.panneau.icone)
+        self.fenetre = None   # grande fenêtre, créée à la première ouverture : rien ne la dessine avant
         return self
+
+    @objc.python_method
+    def montrer_page(self, nom: str) -> None:
+        """Ouvre la grande fenêtre sur une page (menu de l'icône, panneau)."""
+        self.panneau.cacher()
+        if self.fenetre is None:
+            self.fenetre = creer_fenetre(self.donnees)
+            self.donnees.montrer_page = self.fenetre.montrer
+        self.fenetre.montrer(nom)
 
     # --- Démarrage ----------------------------------------------------------------
 
@@ -130,6 +153,7 @@ class Controleur(NSObject):
         bouton.setToolTip_(f"Pression mémoire {self.etat.nom_pression}, {self.etat.libre_pourcent} % libre, "
                            f"swap {fmt.go(self.etat.swap_utilise_octets)}")
         self.panneau.mettre_a_jour(self.etat, plus_grosses(self.groupes), niveau)
+        self.donnees.etat, self.donnees.niveau, self.donnees.groupes = self.etat, niveau, self.groupes
 
     @objc.python_method
     def basculer_mode_auto(self) -> None:
@@ -161,6 +185,8 @@ class Controleur(NSObject):
     @objc.python_method
     def construire_menu(self) -> Menu:
         menu = Menu("RamWatch")
+        menu.element("Ouvrir RamWatch", lambda: self.montrer_page("Accueil"))
+        menu.separateur()
         if self.etat is not None:
             seuils = self.reglages.seuils
             menu.element(f"Pression mémoire : {self.etat.nom_pression} · {self.etat.pourcent_pression} %")
@@ -182,7 +208,9 @@ class Controleur(NSObject):
                 menu.element("En arrière-plan : " + fmt.enumeration(ralenties, 3))
         self.ajouter_avant_de_jouer(menu)
         self.ajouter_listes(menu)
-        menu.element("Ouvrir le journal", ouvrir_journal)
+        menu.element("Bilan de la journée", lambda: self.montrer_page("Bilan"))
+        menu.element("Réglages", lambda: self.montrer_page("Réglages"))
+        menu.element("Ouvrir le journal", lambda: self.montrer_page("Journal"))
         menu.element("Ouvrir à la connexion", self.basculer_lancement_session, coche=demarrage.est_actif(),
                      actif=demarrage.executable_appli() is not None)
         menu.separateur()
@@ -245,6 +273,17 @@ def creer_arbitre(reglages: Reglages, avis: Avis, premier_plan) -> Arbitre:
                                 systeme.date_creation)
     return Arbitre(reglages, branchements, GestionPilotes.par_defaut(reglages.seuils.InactiviteMin), Anticipation(),
                    efficacite, DetecteurEmballes(premier_plan), DetecteurFuites())
+
+
+def creer_fenetre(donnees: Donnees) -> FenetrePrincipale:
+    """La grande fenêtre et ses sept pages (0.4)."""
+    conseils = PageConseils(donnees)
+    pages = {
+        "Accueil": PageAccueil(donnees), "Applis": PageApplis(donnees), "Processeur": PageProcesseur(donnees),
+        "Bilan": PageBilan(donnees), "Conseils": conseils, "Journal": PageJournal(donnees),
+        "Réglages": PageReglages(donnees),
+    }
+    return FenetrePrincipale(donnees, pages, lambda: conseils.nombre, montrer_a_propos)
 
 
 # --- Fonctions du menu ------------------------------------------------------------

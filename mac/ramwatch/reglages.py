@@ -93,6 +93,15 @@ class Reglages:
     def mode_efficacite(self) -> bool:
         return bool(self._donnees.get("ModeEfficacite", True))
 
+    def definir_mode_efficacite(self, actif: bool) -> None:
+        self._donnees["ModeEfficacite"] = bool(actif)
+        self.enregistrer()
+
+    def definir_theme(self, theme: str) -> None:
+        """« Automatique », « Clair » ou « Sombre » (mêmes valeurs que Windows)."""
+        self._donnees["Theme"] = theme
+        self.enregistrer()
+
     # --- Liste « avant de jouer » (mode jeu, cahier § 5.5) ------------------------
 
     @property

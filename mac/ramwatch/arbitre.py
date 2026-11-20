@@ -177,6 +177,16 @@ class Arbitre:
     def libelles_en_efficacite(self) -> list[str]:
         return self._efficacite.libelles
 
+    def en_efficacite(self, nom: str) -> bool:
+        return self._efficacite.concerne(nom)
+
+    def duree_emballe(self, nom: str) -> timedelta:
+        """Depuis combien de temps l'appli occupe un cœur entier en arrière-plan (page Processeur)."""
+        return self._emballes.duree(nom)
+
+    def est_grosse_tache(self, nom: str) -> bool:
+        return self._anticipation.est_grosse_tache(nom)
+
     # --- Relevés et tendances ------------------------------------------------------
 
     def _compter_releves(self, etat: EtatMemoire) -> None:
