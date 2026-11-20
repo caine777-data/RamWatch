@@ -76,3 +76,16 @@ Chaque étape : tests verts sur la CI macOS, .dmg téléchargeable, puis essai s
 À valider par Cédric à l'essai (choix faits en l'absence de maquette Mac) : textes des causes (« Le Mac ralentit », « Pression critique »), pastilles libre et swap, listes par clic droit, ouverture à la connexion activée d'office.
 
 **Tags** : `mac-vX.Y.Z` (ex. `mac-v0.2.0`), séparés des `v*` de Windows ; ils publient une préversion GitHub avec le .dmg. Une branche `mac-*` lance aussi la CI Mac, sans release.
+
+## 9. Réalisation de la 0.3 (2026-11-20)
+
+Mode automatique écrit sur la branche `mac-0.3`, version `0.3.0`, CI macOS verte.
+
+- **Déclencheurs** : pression « élevée » de macOS (ou part libre sous le seuil rouge, 10 %) tenue deux relevés, ou + 10 points de pression en 30 s au-dessus de l'orange : fermeture de l'appli la plus sacrifiable. Pression « critique » tenue deux relevés : à défaut d'appli autorisée, le lanceur le plus inactif, avec préavis.
+- **Candidates** : inactives depuis 15 min, au moins 500 Mo, applis qui savent « Quitter » (ou lanceurs), ni système ni RamWatch. Score : Go × minutes × 3 pour un lanceur.
+- **Protections** : jeu (dossier `steamapps/common`, Epic, GOG, ou catégorie « games » du .app), premier plan, plein écran (fenêtre de la taille de l'écran, par Quartz), son (CoreAudio, macOS 14.2 et plus), liste « jamais », lanceurs pendant une partie. Pas de protection « document non enregistré » : « Quitter » laisse l'appli demander d'enregistrer, et une appli qui refuse n'est plus proposée jusqu'au redémarrage de RamWatch.
+- **Avis** : fenêtres maison en haut à droite, sous la barre des menus (là où macOS montre ses notifications), sans prendre le focus. Mêmes textes que Windows, « mémoire engagée » remplacée par « pression mémoire ».
+- **Aussi portés** : mode jeu (« Fermer avant de jouer » dans le menu), mode efficacité (arrière-plan de macOS pendant Jeu et Création), pilotes ComfyUI, Ollama et démons Java, anticipation (`apprentissage.json`, même format que Windows), apprentissage (proposition après trois fermetures à la main), Redémarrer depuis le menu.
+- **Interrupteur** du mode automatique au pied du panneau et dans le menu (désactivé par défaut, comme Windows).
+
+À valider à l'essai : la place des avis (haut à droite plutôt qu'en bas à droite comme Windows), le pied du panneau (dernière action, puis l'interrupteur).
