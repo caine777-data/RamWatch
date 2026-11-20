@@ -150,8 +150,7 @@ def test_l_arriere_plan_de_macos_se_pose_comme_taskpolicy(capsys):
         subprocess.run(["/usr/sbin/taskpolicy", "-b", "-p", str(eux.pid)], check=True)
         lu_nous, lu_eux = systeme.priorite_darwin(nous.pid), systeme.priorite_darwin(eux.pid)
         with capsys.disabled():
-            print(f"
-  getpriority après RamWatch : {lu_nous}, après taskpolicy : {lu_eux}")
+            print(f"\n  getpriority après RamWatch : {lu_nous}, après taskpolicy : {lu_eux}")
         assert lu_nous == lu_eux
         systeme.rendre_vitesse(nous.pid)
         assert systeme.priorite_darwin(nous.pid) == 0
