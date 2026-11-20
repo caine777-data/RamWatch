@@ -36,8 +36,11 @@ class EtatLigne:
 
 class SuiviFermetures:
     def __init__(self, fermer: Callable[[Groupe], bool], forcer: Callable[[Groupe], None],
-                 compter_vivants: Callable[[Groupe], int], reglages: Reglages) -> None:
+                 compter_vivants: Callable[[Groupe], int], reglages: Reglages,
+                 apres_fermeture: Callable[[Groupe, int], None] | None = None) -> None:
         self._fermer, self._forcer, self._vivants = fermer, forcer, compter_vivants
+        # Reçoit l'appli fermée et son nombre de fermetures à la main (apprentissage, cahier § 5.6).
+        self._apres_fermeture = apres_fermeture
         self._reglages = reglages
         self._etats: dict[str, EtatLigne] = {}
 
@@ -94,9 +97,10 @@ class SuiviFermetures:
     def _terminer(self, groupe: Groupe, texte: str) -> None:
         maintenant = horloge.maintenant()
         historique.gain("Fermeture", groupe.libelle, groupe.octets, True)
-        # Apprentissage (cahier § 5.6) : compté dès maintenant, proposé par le mode automatique (0.3).
-        self._reglages.compter_fermeture_manuelle(groupe.nom)
+        total = self._reglages.compter_fermeture_manuelle(groupe.nom)
         self._etats[groupe.nom.casefold()] = EtatLigne(groupe, FERME, texte, maintenant, maintenant + DUREE_AVANT_RETRAIT)
+        if self._apres_fermeture is not None:
+            self._apres_fermeture(groupe, total)
 
     def lignes(self, plus_grosses: list[Groupe], nombre: int = 3) -> list[Groupe]:
         """Lignes à afficher : une appli en cours de fermeture garde sa place, même si un

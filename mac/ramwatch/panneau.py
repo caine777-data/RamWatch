@@ -35,7 +35,7 @@ EPAISSEUR_JAUGE = 9
 HAUT_LISTE = 128
 HAUTEUR_LIGNE = 54
 NB_APPLIS = 3
-HAUTEUR_PIED = 44
+HAUTEUR_PIED = 76  # dernière action, puis l'interrupteur du mode automatique (0.3)
 HAUTEUR = HAUT_LISTE + 22 + NB_APPLIS * HAUTEUR_LIGNE + 6 + HAUTEUR_PIED
 RAYON_FENETRE = 12
 INTERVALLE_ANIMATION_S = 0.5  # compte à rebours affiché à la seconde : 2 images/s suffisent
@@ -199,10 +199,22 @@ class VuePanneau(NSView):
         derniere = journal.dernieres_lignes(1)
         # « 2026-11-07 10:12:03  Fermé   Safari : … » : l'heure et le reste, espaces resserrés.
         texte = " ".join((derniere[0][11:16] + "  " + derniere[0][21:]).split()) if derniere else "Aucune action pour l'instant."
-        ecrire(texte, MARGE + 8, y + 14, LARGEUR - 2 * MARGE - 80, 11, p["texte_second"])
+        ecrire(texte, MARGE + 8, y + 12, LARGEUR - 2 * MARGE - 80, 11, p["texte_second"])
         x = LARGEUR - MARGE - 60
-        ecrire("Journal", x, y + 14, 60, 11, p["vert_texte"])
-        self.zones.append((x, y + 8, 60, 28, self.donnees.ouvrir_journal, "Ouvrir le journal complet", None))
+        ecrire("Journal", x, y + 12, 60, 11, p["vert_texte"])
+        self.zones.append((x, y + 6, 60, 26, self.donnees.ouvrir_journal, "Ouvrir le journal complet", None))
+        self._interrupteur(p, y + 40)
+
+    @objc.python_method
+    def _interrupteur(self, p, y):
+        """Interrupteur du mode automatique (charte § 7) : piste verte quand actif, Nuit 700 sinon."""
+        actif = self.donnees.reglages.mode_auto
+        rectangle_arrondi(MARGE + 8, y, 36, 20, 10, charte.VERT_VEILLEUR if actif else p["nuit700"])
+        rectangle_arrondi(MARGE + 8 + (18 if actif else 2), y + 2, 16, 16, 8, 0xFFFFFF)
+        ecrire("Mode automatique", MARGE + 54, y + 2, 200, 12, p["texte"])
+        infobulle = ("Désactiver : RamWatch ne fermera plus rien de lui-même" if actif
+                     else "Activer : RamWatch fermera l'appli la plus sacrifiable quand la mémoire manque")
+        self.zones.append((MARGE, y - 4, 190, 28, self.donnees.basculer_mode_auto, infobulle, None))
 
     # --- Souris -------------------------------------------------------------------
 
@@ -249,14 +261,17 @@ class VuePanneau(NSView):
 class ControleurPanneau:
     """Fenêtre du panneau, son état affiché et ses actions."""
 
-    def __init__(self, reglages: Reglages, ouvrir_journal: Callable[[], None]) -> None:
+    def __init__(self, reglages: Reglages, ouvrir_journal: Callable[[], None],
+                 apres_fermeture: Callable[[Groupe, int], None] | None = None,
+                 basculer_mode_auto: Callable[[], None] | None = None) -> None:
         self.reglages = reglages
         self.ouvrir_journal = ouvrir_journal
+        self._basculer_mode_auto = basculer_mode_auto
         self.etat: EtatMemoire | None = None
         self.plus_grosses: list[Groupe] = []
         self.niveau = 0
         self.clair = False
-        self.suivi = SuiviFermetures(actions.fermer, actions.forcer, actions.compter_vivants, reglages)
+        self.suivi = SuiviFermetures(actions.fermer, actions.forcer, actions.compter_vivants, reglages, apres_fermeture)
         self._icones: dict[str, object] = {}
         self._minuteur = None
         self._moniteurs = []
@@ -298,6 +313,11 @@ class ControleurPanneau:
     def forcer(self, g: Groupe) -> None:
         self.suivi.forcer(g)
         self._animer()
+
+    def basculer_mode_auto(self) -> None:
+        if self._basculer_mode_auto is not None:
+            self._basculer_mode_auto()
+        self.vue.setNeedsDisplay_(True)
 
     def menu_listes(self, g: Groupe) -> Menu:
         """Menu du clic droit sur une ligne : listes « jamais » et « sacrifiable »."""

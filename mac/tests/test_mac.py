@@ -43,6 +43,13 @@ def test_les_processus_web_comptent_pour_safari_qui_en_est_responsable():
     assert [(g.nom, g.octets, g.est_systeme) for g in groupes] == [("Safari", 1300 * MO, False)]
 
 
+def test_un_programme_lance_depuis_le_terminal_garde_son_nom():
+    terminal = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"
+    python = "/opt/homebrew/Cellar/python@3.12/3.12.7/Frameworks/Python.framework/Versions/3.12/bin/python3.12"
+    groupes = regrouper([p(10, terminal, 100), p(11, python, 25000, responsable=terminal)])
+    assert [g.nom for g in groupes] == ["python3.12", "Terminal"], "ComfyUI ne compte pas pour le Terminal"
+
+
 def test_le_systeme_et_ramwatch_ne_sont_jamais_proposes():
     groupes = regrouper([
         p(1, "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", 2000),

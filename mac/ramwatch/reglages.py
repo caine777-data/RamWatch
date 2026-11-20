@@ -85,6 +85,40 @@ class Reglages:
     def mode_auto(self) -> bool:
         return bool(self._donnees["ModeAuto"])
 
+    def definir_mode_auto(self, actif: bool) -> None:
+        self._donnees["ModeAuto"] = bool(actif)
+        self.enregistrer()
+
+    @property
+    def mode_efficacite(self) -> bool:
+        return bool(self._donnees.get("ModeEfficacite", True))
+
+    # --- Liste « avant de jouer » (mode jeu, cahier § 5.5) ------------------------
+
+    @property
+    def avant_de_jouer(self) -> list[str]:
+        return list(self._donnees["AvantDeJouer"])
+
+    def est_avant_de_jouer(self, nom: str) -> bool:
+        return any(_egal(n, nom) for n in self._donnees["AvantDeJouer"])
+
+    def basculer_avant_de_jouer(self, nom: str) -> None:
+        if self.est_avant_de_jouer(nom):
+            self._retirer_de("AvantDeJouer", nom)
+        else:
+            self._donnees["AvantDeJouer"].append(nom)
+        self.enregistrer()
+
+    # --- Propositions de l'apprentissage, refusées une fois pour toutes ----------
+
+    def proposition_refusee(self, nom: str) -> bool:
+        return any(_egal(n, nom) for n in self._donnees["PropositionsRefusees"])
+
+    def refuser_proposition(self, nom: str) -> None:
+        if not self.proposition_refusee(nom):
+            self._donnees["PropositionsRefusees"].append(nom)
+        self.enregistrer()
+
     @property
     def theme(self) -> str:
         """« Automatique » (suit macOS), « Clair » ou « Sombre », comme sous Windows."""

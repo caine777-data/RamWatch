@@ -45,9 +45,13 @@ class Groupe:
     octets: int = 0
     pids: list[int] = field(default_factory=list)
     pid_principal: int = 0      # le processus qui EST l'appli : c'est lui qu'on demande de quitter
+    chemin: str = ""            # exécutable de l'appli (relance après un redémarrage, jeux, démons)
     coeurs: float = 0.0         # cœurs occupés entre les deux derniers relevés
     inactivite: timedelta = timedelta(0)
     est_systeme: bool = False
+    # Remplis par protections.analyser, juste avant une action du mode automatique :
+    protection: str | None = None   # raison de ne pas y toucher, None si candidate
+    fermable_poliment: bool = False  # appli de macOS qui sait « Quitter » (fenêtre, Dock ou barre des menus)
 
     @property
     def libelle(self) -> str:
@@ -71,15 +75,29 @@ def est_chemin_systeme(chemin: str) -> bool:
     return not chemin or chemin.startswith(_PREFIXES_SYSTEME)
 
 
+def chemin_de_reference(p: Processus) -> str:
+    """Chemin qui décide de l'appli d'un processus.
+
+    Le processus « responsable » ne sert que pour ceux que macOS range dans le système pour le
+    compte d'une appli (processus web de Safari, services XPC). Un programme lancé depuis le
+    Terminal a le Terminal pour responsable : ComfyUI (python) ou ollama y seraient comptés,
+    et fermer « Terminal » n'a rien à voir avec eux. Il garde donc son propre chemin.
+    """
+    if p.chemin and not est_chemin_systeme(p.chemin):
+        return p.chemin
+    return p.chemin_responsable or p.chemin
+
+
 def regrouper(processus: list[Processus]) -> list[Groupe]:
     """Regroupe les processus par appli, la plus grosse en premier."""
     groupes: dict[str, Groupe] = {}
     for p in processus:
-        reference = p.chemin_responsable or p.chemin
+        reference = chemin_de_reference(p)
         nom, bundle = cle_appli(reference)
         g = groupes.get(nom.casefold())
         if g is None:
-            g = groupes[nom.casefold()] = Groupe(nom=nom, bundle=bundle, est_systeme=est_chemin_systeme(reference))
+            g = groupes[nom.casefold()] = Groupe(nom=nom, bundle=bundle, chemin=reference,
+                                                 est_systeme=est_chemin_systeme(reference))
         g.octets += p.empreinte_octets
         g.pids.append(p.pid)
         # Le processus dont l'exécutable est la référence est l'appli elle-même ;

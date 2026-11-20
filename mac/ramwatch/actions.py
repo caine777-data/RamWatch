@@ -11,6 +11,7 @@ import os
 import signal
 
 from AppKit import NSRunningApplication, NSWorkspace
+from Foundation import NSURL
 
 from .groupes import Groupe, cle_appli
 
@@ -78,6 +79,11 @@ def icone(groupe: Groupe):
     if groupe.bundle:
         return NSWorkspace.sharedWorkspace().iconForFile_(groupe.bundle)
     return None
+
+
+def relancer(chemin: str) -> bool:
+    """Rouvre une appli (son .app, ou un exécutable) comme un double-clic dans le Finder."""
+    return bool(NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(chemin)))
 
 
 def nom_premier_plan() -> str | None:

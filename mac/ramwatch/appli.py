@@ -11,7 +11,6 @@ que l'appli construite démarre) ; --panneau ouvre le panneau dès le lancement.
 
 import logging
 import sys
-from datetime import timedelta
 from pathlib import Path
 
 import objc
@@ -20,14 +19,20 @@ from AppKit import (
 )
 from Foundation import NSObject, NSTimer
 
-from . import VERSION, actions, demarrage, historique, horloge, journal
+from . import VERSION, actions, demarrage, historique, journal, sondes, systeme
 from . import format as fmt
+from .anticipation import Anticipation
+from .arbitre import Arbitre, Branchements
+from .avis import Avis
 from .detecteurs import DetecteurEmballes, DetecteurFuites
+from .efficacite import ModeEfficacite
 from .groupes import Groupe, SuiviActivite, plus_grosses
 from .icone import anneau_barre
 from .menus import Menu
+from .modejeu import ModeJeu
 from .niveaux import EtatMemoire
 from .panneau import ControleurPanneau
+from .pilotes import GestionPilotes
 from .reglages import Reglages
 from .systeme import LecteurProcessus, ProcesseurTotal, lire_etat
 
@@ -36,7 +41,6 @@ LONGUEUR_ICONE = -2.0         # NSSquareStatusItemLength
 CLIC_DROIT = 4                # NSEventTypeRightMouseUp
 MODIFICATEUR_CTRL = 1 << 18   # NSEventModifierFlagControl
 ACTIONS_ICONE = (1 << 2) | (1 << 4)  # NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp
-RAPPEL_DETECTEUR = timedelta(hours=24)  # une fuite ou un emballement n'est noté qu'une fois par jour
 DOSSIER_JOURNAUX = Path.home() / "Library" / "Logs" / "RamWatch"
 
 log = logging.getLogger("ramwatch")
@@ -54,13 +58,15 @@ class Controleur(NSObject):
         self.suivi = SuiviActivite()
         self.processeur = ProcesseurTotal()
         self.premier_plan = None
-        self.emballes = DetecteurEmballes(lambda: self.premier_plan)
-        self.fuites = DetecteurFuites()
-        self.deja_notes: dict[str, object] = {}
         self.etat: EtatMemoire | None = None
         self.groupes: list[Groupe] = []
         self.menu = None
-        self.panneau = ControleurPanneau(self.reglages, ouvrir_journal)
+        self.avis = Avis(self.reglages)
+        self.arbitre = creer_arbitre(self.reglages, self.avis, lambda: self.premier_plan)
+        self.mode_jeu = ModeJeu(self.reglages, actions.fermer, actions.relancer, sondes.lire_contexte,
+                                self.avis.information)
+        self.panneau = ControleurPanneau(self.reglages, ouvrir_journal, self.arbitre.apres_fermeture_manuelle,
+                                         self.basculer_mode_auto)
         return self
 
     # --- Démarrage ----------------------------------------------------------------
@@ -113,9 +119,8 @@ class Controleur(NSObject):
         self.premier_plan = actions.nom_premier_plan()
         self.groupes = self.suivi.relever(self.lecteur.lire(), self.premier_plan)
         self.processeur.relever()
-        self.emballes.enregistrer(self.groupes)
-        self.fuites.enregistrer(self.groupes)
-        self.noter_detecteurs()
+        self.arbitre.surveiller(self.etat, self.groupes)
+        self.mode_jeu.suivre(self.groupes)
         historique.mesurer(self.etat, self.groupes, self.processeur.moyenne_depuis_dernier_appel())
 
         seuils = self.reglages.seuils
@@ -127,25 +132,15 @@ class Controleur(NSObject):
         self.panneau.mettre_a_jour(self.etat, plus_grosses(self.groupes), niveau)
 
     @objc.python_method
-    def noter_detecteurs(self) -> None:
-        """Fuites et emballements vont au journal (l'avis viendra avec le mode automatique, 0.3)."""
-        maintenant = horloge.maintenant()
-        for fuite in self.fuites.fuites(self.groupes):
-            if self.a_noter(("fuite", fuite.groupe.nom), maintenant):
-                detail = "+" + fmt.go(fuite.croissance_octets) + " en " + fmt.duree(fuite.duree)
-                journal.ecrire("Fuite", fuite.groupe.libelle, detail)
-        for g in self.emballes.emballes(self.groupes):
-            if not g.est_systeme and self.a_noter(("emballé", g.nom), maintenant):
-                detail = "un cœur entier occupé en arrière-plan depuis " + fmt.duree(self.emballes.duree(g.nom))
-                journal.ecrire("Emballé", g.libelle, detail)
+    def basculer_mode_auto(self) -> None:
+        actif = not self.reglages.mode_auto
+        self.reglages.definir_mode_auto(actif)
+        if not actif:
+            self.arbitre.desactiver()  # rend la vitesse aux applis, retire un avis en cours
+        journal.ecrire("Mode auto", "RamWatch", "activé" if actif else "désactivé")
 
-    @objc.python_method
-    def a_noter(self, cle, maintenant) -> bool:
-        dernier = self.deja_notes.get(cle)
-        if dernier is not None and maintenant - dernier < RAPPEL_DETECTEUR:
-            return False
-        self.deja_notes[cle] = maintenant
-        return True
+    def applicationWillTerminate_(self, _notification):
+        self.arbitre.desactiver()
 
     # --- Icône et menu ------------------------------------------------------------
 
@@ -179,6 +174,13 @@ class Controleur(NSObject):
                 self.ajouter_appli(menu, g)
         menu.separateur()
         menu.element("Ouvrir le panneau", lambda: self.panneau.montrer(self.item.button()))
+        menu.element("Mode automatique", self.basculer_mode_auto, coche=self.reglages.mode_auto)
+        if self.reglages.mode_auto:
+            menu.element(f"Profil : {self.arbitre.profil}")
+            ralenties = self.arbitre.libelles_en_efficacite
+            if ralenties:
+                menu.element("En arrière-plan : " + fmt.enumeration(ralenties, 3))
+        self.ajouter_avant_de_jouer(menu)
         self.ajouter_listes(menu)
         menu.element("Ouvrir le journal", ouvrir_journal)
         menu.element("Ouvrir à la connexion", self.basculer_lancement_session, coche=demarrage.est_actif(),
@@ -194,10 +196,21 @@ class Controleur(NSObject):
         sous = menu.sous_menu(f"{g.libelle} · {fmt.go(g.octets)} · {fmt.inactivite(g.inactivite)}")
         sous.element(f"Fermer {g.libelle}", lambda: self.panneau.fermer(g))
         sous.element("Forcer la fermeture", lambda: self.panneau.forcer(g))
+        sous.element(f"Redémarrer {g.libelle}", lambda: self.arbitre.redemarrer(g))
         sous.separateur()
         r = self.reglages
         sous.element("Ne jamais fermer", lambda: r.ajouter_jamais(g.nom), coche=r.est_jamais(g.nom))
         sous.element("Fermer sans demander", lambda: r.ajouter_sacrifiable(g.nom), coche=r.est_sacrifiable(g.nom))
+
+    @objc.python_method
+    def ajouter_avant_de_jouer(self, menu: Menu) -> None:
+        """Applis fermées au lancement d'un jeu et relancées après (cahier § 5.5). Cocher vaut consentement."""
+        r = self.reglages
+        sous = menu.sous_menu("Fermer avant de jouer")
+        noms = {g.nom.casefold(): g.nom for g in plus_grosses(self.groupes, 8)}
+        noms.update({n.casefold(): n for n in r.avant_de_jouer})
+        for nom in sorted(noms.values(), key=str.casefold):
+            sous.element(nom, lambda n=nom: r.basculer_avant_de_jouer(n), coche=r.est_avant_de_jouer(nom))
 
     @objc.python_method
     def ajouter_listes(self, menu: Menu) -> None:
@@ -219,6 +232,19 @@ class Controleur(NSObject):
         elif executable is not None:
             demarrage.activer(executable)
             journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion activée")
+
+
+# --- Assemblage du mode automatique -----------------------------------------------
+
+
+def creer_arbitre(reglages: Reglages, avis: Avis, premier_plan) -> Arbitre:
+    """L'arbitre et ses détecteurs, branchés sur le vrai Mac."""
+    branchements = Branchements(actions.fermer, actions.forcer, actions.compter_vivants, actions.relancer,
+                                sondes.lire_contexte, sondes.plein_ecran, avis)
+    efficacite = ModeEfficacite(systeme.mettre_en_arriere_plan, systeme.rendre_vitesse, premier_plan,
+                                systeme.date_creation)
+    return Arbitre(reglages, branchements, GestionPilotes.par_defaut(reglages.seuils.InactiviteMin), Anticipation(),
+                   efficacite, DetecteurEmballes(premier_plan), DetecteurFuites())
 
 
 # --- Fonctions du menu ------------------------------------------------------------

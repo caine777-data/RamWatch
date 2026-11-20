@@ -1,3 +1,4 @@
 # Dépendances de RamWatch pour Mac (cadrage § 7) : le reste passe par ctypes (libSystem).
 pyobjc-framework-Cocoa==11.1
+pyobjc-framework-Quartz==11.1  # fenêtres à l'écran : plein écran, jeux (0.3)
 psutil==7.0.0

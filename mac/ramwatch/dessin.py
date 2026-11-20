@@ -7,7 +7,7 @@ aplats, des rayons et des tailles précis que les contrôles standard de macOS n
 
 from AppKit import (
     NSBezierPath, NSColor, NSFont, NSFontAttributeName, NSForegroundColorAttributeName,
-    NSLineBreakByTruncatingTail, NSMakeRect, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
+    NSLineBreakByTruncatingTail, NSLineBreakByWordWrapping, NSMakeRect, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
     NSTextAlignmentCenter,
 )
 from Foundation import NSAttributedString
@@ -32,9 +32,10 @@ def police(taille: float, gras: bool = False, chiffres: bool = False) -> NSFont:
 
 
 def texte(chaine: str, taille: float, code: int, gras: bool = False, chiffres: bool = False,
-          centre: bool = False) -> NSAttributedString:
+          centre: bool = False, multiligne: bool = False) -> NSAttributedString:
     style = NSMutableParagraphStyle.alloc().init()
-    style.setLineBreakMode_(NSLineBreakByTruncatingTail)  # un nom trop long finit par « … »
+    # Une ligne : un nom trop long finit par « … ». Un paragraphe (avis) : retour à la ligne entre les mots.
+    style.setLineBreakMode_(NSLineBreakByWordWrapping if multiligne else NSLineBreakByTruncatingTail)
     if centre:
         # Constante d'AppKit et non un nombre : elle vaut 1 sur puce Apple et 2 sur Intel.
         style.setAlignment_(NSTextAlignmentCenter)

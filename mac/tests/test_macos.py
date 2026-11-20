@@ -120,3 +120,70 @@ def test_l_icone_de_la_barre_se_dessine(appkit, tmp_path, niveau, pourcent):
     sortie = dossier_captures(tmp_path) / f"icone-{niveau}.png"
     rep.representationUsingType_properties_(4, {}).writeToFile_atomically_(str(sortie), True)
     assert sortie.stat().st_size > 100
+
+# --- Mode automatique (0.3) sur le vrai Mac ---------------------------------------------
+
+
+@macos
+def test_les_sondes_lisent_l_ecran_et_le_son(appkit):
+    from ramwatch import sondes
+    contexte = sondes.lire_contexte()
+    assert isinstance(contexte.pids_sonores, set)
+    assert isinstance(contexte.plein_ecran, bool)
+    assert contexte.pids_fermables, "au moins le Finder ou le Dock savent « Quitter »"
+
+
+@macos
+def test_l_arriere_plan_de_macos_se_pose_et_se_retire():
+    import subprocess
+
+    from ramwatch import systeme
+    cobaye = subprocess.Popen(["/bin/sleep", "30"])
+    try:
+        assert systeme.mettre_en_arriere_plan(cobaye.pid)
+        assert systeme.est_en_arriere_plan(cobaye.pid)
+        systeme.rendre_vitesse(cobaye.pid)
+        assert not systeme.est_en_arriere_plan(cobaye.pid)
+        assert systeme.date_creation(cobaye.pid) > 0
+    finally:
+        cobaye.kill()
+
+
+@macos
+def test_un_releve_complet_passe_par_l_arbitre(appkit):
+    from ramwatch.appli import creer_arbitre
+    from ramwatch.avis import Avis
+    from ramwatch.groupes import SuiviActivite
+    from ramwatch.reglages import Reglages
+    from ramwatch.systeme import LecteurProcessus, lire_etat
+    reglages = Reglages()
+    reglages.definir_mode_auto(True)
+    arbitre = creer_arbitre(reglages, Avis(reglages), lambda: None)
+    groupes = SuiviActivite().relever(LecteurProcessus().lire(), None)
+    for _ in range(3):
+        arbitre.surveiller(lire_etat(), groupes)
+    arbitre.desactiver()
+
+
+@macos
+@pytest.mark.parametrize("forme", ["question", "preavis", "redemarrage", "information"])
+def test_les_avis_se_dessinent(appkit, tmp_path, forme):
+    from ramwatch.avis import Avis
+    from ramwatch.reglages import Reglages
+    avis = Avis(Reglages({"Theme": "Sombre"}))
+    g = groupe("Microsoft Teams", 1800)
+    g.inactivite = timedelta(minutes=47)
+    rappel = lambda r: None  # noqa: E731
+    fenetre = {
+        "question": lambda: avis.question(g, "pression mémoire élevée (72 %)", rappel),
+        "preavis": lambda: avis.preavis(g, "pression mémoire élevée (72 %)", rappel),
+        "redemarrage": lambda: avis.redemarrage(
+            "Microsoft Teams grossit sans arrêt", "Microsoft Teams a pris 0,8 Go en 2 h 00 sans jamais redescendre : "
+            "c'est sans doute une fuite de mémoire. Le redémarrer rend cette mémoire ; il pourra vous proposer "
+            "d'enregistrer.", rappel),
+        "information": lambda: avis.information("Microsoft Teams a été fermé : 1,8 Go libérés."),
+    }[forme]()
+    sortie = dossier_captures(tmp_path) / f"avis-{forme}.png"
+    fenetre.capturer(str(sortie))
+    fenetre.abandonner()
+    assert sortie.stat().st_size > 3000

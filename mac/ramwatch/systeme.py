@@ -191,3 +191,39 @@ class ProcesseurTotal:
         moyenne = self._pourcent(self._debut_minute, self._avant)
         self._debut_minute = self._avant
         return moyenne
+
+
+# --- Mode efficacité : arrière-plan de macOS --------------------------------------------
+
+PRIO_DARWIN_PROCESS = 4     # <sys/resource.h> : la cible est un processus entier
+PRIO_DARWIN_BG = 0x1000     # arrière-plan : processeur, disque et réseau en dernier
+PRIO_DARWIN_NORMAL = 0
+
+
+def _setpriority(pid: int, valeur: int) -> bool:
+    libc = ctypes.CDLL(None, use_errno=True)
+    return libc.setpriority(PRIO_DARWIN_PROCESS, pid, valeur) == 0
+
+
+def mettre_en_arriere_plan(pid: int) -> bool:
+    """Pendant Mac de l'EcoQoS de Windows (même mécanisme que « taskpolicy -b »).
+    Faux si macOS refuse (processus d'un autre utilisateur, disparu)."""
+    return _setpriority(pid, PRIO_DARWIN_BG)
+
+
+def rendre_vitesse(pid: int) -> None:
+    _setpriority(pid, PRIO_DARWIN_NORMAL)
+
+
+def est_en_arriere_plan(pid: int) -> bool:
+    """Lu par getpriority : sert aux tests sur un vrai Mac."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    return libc.getpriority(PRIO_DARWIN_PROCESS, pid) == 1
+
+
+def date_creation(pid: int) -> int:
+    """Date de création en centièmes de seconde (0 si disparu) : écarte un pid réutilisé."""
+    try:
+        return int(psutil.Process(pid).create_time() * 100)
+    except psutil.Error:
+        return 0
