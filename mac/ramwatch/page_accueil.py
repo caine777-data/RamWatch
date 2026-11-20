@@ -15,7 +15,7 @@ from .groupes import plus_grosses
 from .pages import COURANT, DETAIL, GRAND_CHIFFRE, MARGE, PETIT, Page
 
 ECART = 12
-HAUT_HERO, HAUTEUR_HERO = 64, 200
+HAUT_HERO, HAUTEUR_HERO = 64, 212
 HAUTEUR_RANGEE = 156
 NB_APPLIS, NB_ACTIONS = 4, 5
 RELECTURE_GAINS = timedelta(seconds=30)  # l'historique grossit d'une ligne par minute
@@ -85,8 +85,8 @@ class PageAccueil(Page):
         self.carte(x, haut, largeur, HAUTEUR_HERO)
         seuils = self.d.reglages.seuils
         # Espace fine insécable avant « % » : le chiffre tient dans l'œil sans toucher l'anneau.
-        hibou.dessiner(x + 150, haut + 96, 1.0, self._gauche, self._droite, e.niveau_libre(seuils), e.niveau_pression(),
-                       self._paupieres, self._eclat, f"{round(self._gauche)} %", f"{round(self._droite)} %")
+        hibou.dessiner(x + 150, haut + HAUTEUR_HERO / 2, 1.0, self._gauche, self._droite,
+                       e.niveau_libre(seuils), e.niveau_pression(), self._paupieres, self._eclat, f"{round(self._gauche)} %", f"{round(self._droite)} %")
         self._etat(e, x + 300, haut + 36, largeur - 316)
 
         y_rangee = haut + HAUTEUR_HERO + ECART
@@ -116,7 +116,7 @@ class PageAccueil(Page):
         self._ligne(charte.aplat_niveau(e.niveau_pression()),
                     f"Pression mémoire : {e.nom_pression} ({e.pourcent_pression} %)", x, y + 60)
         # Le terme de macOS ne parle pas à tout le monde : une phrase dit ce qu'il mesure et pourquoi il compte.
-        self.texte_coupe("Quand elle monte, macOS compresse la mémoire puis l'écrit sur le disque : le Mac ralentit.",
+        self.texte_coupe("Plus elle monte, plus macOS écrit sur le disque et ralentit.",
                          x + 18, y + 80, largeur - 18, PETIT, self.p["texte_second"])
         self._ligne(self.p["nuit600"], f"Swap utilisé : {fmt.go(e.swap_utilise_octets)}", x, y + 102)
         total = getattr(self.d.processeur, "total", None)

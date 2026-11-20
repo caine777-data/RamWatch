@@ -67,6 +67,7 @@ RamWatch/
 - Les tests écrivent dans un dossier temporaire (`RAMWATCH_DOSSIER`, `RAMWATCH_AGENTS`), vérifié par `tests/conftest.py`. `RAMWATCH_CAPTURES` reçoit les PNG du panneau et de l'icône.
 
 ## État
+- 2026-11-20 : version Mac 0.4.0 (grande fenêtre : Accueil avec le hibou, Applis, Processeur, Bilan, Conseils, Journal, Réglages), même branche `mac-0.3`, même worktree. CI macOS verte, captures `fenetre-<page>-<thème>.png` dans l'artefact. Modules : `hibou.py`, `pages.py` (classe Page et ses aides de dessin), `fenetre.py`, `page_*.py`, `conseils.py` (pages Applis, Processeur, Bilan, Conseils, Journal, Réglages écrites par des sous-agents Sonnet, relues). Détail : `mac/CADRAGE.md` § 10.
 - 2026-11-20 : version Mac 0.3.0 (mode automatique), branche `mac-0.3` (travail dans le worktree `Downloads\RamWatch-mac-0.2`, le dossier `Downloads\RamWatch` reste sur `main`). CI macOS verte (run 44708602748, commit 5b438f6) : 118 tests, `--verifier` sur l'appli construite, captures des avis et du panneau. Détail : `mac/CADRAGE.md` § 9.
   - Nouveaux modules : `arbitre.py` (porté d'Arbitre.cs sans dégonflage ni priorité mémoire), `protections.py` (logique pure) et `sondes.py` (Quartz pour les fenêtres et le plein écran, CoreAudio par ctypes pour le son), `avis.py` (fenêtres maison en haut à droite), `modejeu.py`, `efficacite.py` (`setpriority` `PRIO_DARWIN_BG`), `pilotes.py` et `anticipation.py` (portés par deux sous-agents Sonnet, relus et retestés).
   - Correctif trouvé en relisant : un programme lancé depuis le Terminal avait le Terminal pour « responsable » ; seuls les processus rangés dans le système (processus web de Safari) prennent désormais le chemin de leur responsable (`groupes.chemin_de_reference`).
@@ -211,5 +212,5 @@ RamWatch/
 
 ## Prochaine étape
 Deux chantiers ouverts, dont Cédric choisit l'ordre :
-- Étape 5 : la version Mac, mise à niveau de Windows demandée par Cédric le 2026-11-20 (voie A : 0.3 puis 0.4). 0.3 faite sur `mac-0.3`. Suite : essai de Cédric (le .dmg du dernier run de `mac-0.3`), puis la 0.4 (grande fenêtre : Accueil avec le hibou, Applis, Processeur, Bilan, Conseils, Journal, Réglages), avec une maquette Mac à faire valider avant le code.
+- Étape 5 : la version Mac, mise à niveau de Windows demandée par Cédric le 2026-11-20 (voie A : 0.3 puis 0.4). 0.3 et 0.4 faites sur `mac-0.3`. Suite : essai de Cédric sur son Mac (le .dmg du dernier run de `mac-0.3`), validation des écarts propres au Mac (`mac/CADRAGE.md` § 10), puis tag `mac-v0.4.0` et fusion dans `main` sur son feu vert.
 - Étape 7 : gratuit + Pro (cahier § 11, décidé le 2026-11-07). D'abord la licence dans l'appli (Gratuit, Essai de 14 jours, Pro, clé Lemon Squeezy), puis l'empaquetage MSIX pour le Microsoft Store. Prix exact à fixer par Cédric (proposé : 5 à 7 €, achat unique). Aucune vente avant la micro-entreprise et l'accord de la DRH.

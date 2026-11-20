@@ -237,14 +237,16 @@ def _fenetre_fictive(theme):
     reglages.ajouter_jamais("Mail")
     reglages.ajouter_sacrifiable("Microsoft Teams")
     reglages.basculer_avant_de_jouer("Google Chrome")
-    # 24 h d'historique : une mesure toutes les 5 min, deux pics, un gain durable.
+    # 23 h d'historique, une mesure par minute comme RamWatch (au-delà de 3 min, la page voit un trou
+    # et coupe la courbe) : deux pics francs au-dessus de 90 %, un gain durable.
     lignes, debut = [], datetime.now() - timedelta(hours=23)
-    for i in range(23 * 12):
-        quand = debut + timedelta(minutes=5 * i)
-        pression = 55 + (35 if 100 <= i < 112 else 0) + (40 if 200 <= i < 206 else 0) + (i * 13) % 9
-        lignes.append(f"M;{quand:%Y-%m-%dT%H:%M:%S};{min(pression, 98)};{100 - min(pression, 98)};"
-                      f"{(2 + i % 5) * 1024 * MO};{16 * 1024 * MO};{'Google Chrome' if i < 150 else 'ComfyUI'};"
-                      f"{(3 + i % 4) * 1024 * MO};{20 + i % 30}")
+    for i in range(23 * 60):
+        quand = debut + timedelta(minutes=i)
+        pic = 500 <= i < 560 or 1000 <= i < 1030
+        pression = 93 + i % 5 if pic else 45 + (i // 9 * 13) % 15
+        lignes.append(f"M;{quand:%Y-%m-%dT%H:%M:%S};{pression};{100 - pression};"
+                      f"{(2 + i // 60 % 5) * 1024 * MO};{16 * 1024 * MO};{'Google Chrome' if i < 750 else 'ComfyUI'};"
+                      f"{(3 + i // 60 % 4) * 1024 * MO};{20 + (i // 7 * 11) % 30}")
     lignes.append(f"G;{datetime.now() - timedelta(hours=2):%Y-%m-%dT%H:%M:%S};1;Fermeture;Microsoft Teams;{1800 * MO}")
     historique.chemin().write_text("\n".join(lignes) + "\n", encoding="utf-8")
     journal.ecrire("Démarrage", "RamWatch", "version Mac 0.4.0")

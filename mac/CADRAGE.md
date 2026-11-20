@@ -89,3 +89,17 @@ Mode automatique écrit sur la branche `mac-0.3`, version `0.3.0`, CI macOS vert
 - **Interrupteur** du mode automatique au pied du panneau et dans le menu (désactivé par défaut, comme Windows).
 
 À valider à l'essai : la place des avis (haut à droite plutôt qu'en bas à droite comme Windows), le pied du panneau (dernière action, puis l'interrupteur).
+
+## 10. Réalisation de la 0.4 (2026-11-20)
+
+Grande fenêtre écrite sur la branche `mac-0.3`, version `0.4.0`, CI macOS verte, captures des sept pages dans les deux thèmes.
+
+- **Fenêtre** 1000 × 660, menu latéral de 190 points : Accueil, Applis, Processeur, Bilan, Conseils, Journal, puis Réglages et À propos en bas. Ouverte par « Ouvrir RamWatch » dans le menu de l'icône, créée au premier usage seulement.
+- **Accueil** : le hibou de la maquette Windows, œil gauche = mémoire libre, œil droit = pression mémoire (la jauge du panneau) ; une phrase explique la pression. Ce qui pèse, gains durables du jour (pas de gain temporaire : pas de dégonflage), dernières actions.
+- **Applis** : tableau triable, actions Fermer, Redémarrer, Forcer, listes « jamais » et « sacrifiable », sans « Dégonfler ».
+- **Processeur** : courbe des 10 dernières minutes, ce qui calcule, mode efficacité, applis emballées.
+- **Bilan** : pression mémoire sur 24 heures, seuils à 100 moins les seuils « RAM » (85 et 90 %), pics nommés.
+- **Conseils** : seulement ce qui se vérifie sur le Mac (`conseils.py`).
+- **Journal** et **Réglages** (ouverture à la connexion, mode automatique, mode efficacité, thème, seuils, listes).
+
+Écarts propres au Mac, à valider : icônes SF Symbols dans le menu, barre de titre transparente, « À propos » standard de macOS, avis en haut à droite.

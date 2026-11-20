@@ -138,7 +138,8 @@ class PageProcesseur(Page):
                        x, y, TITRE_CARTE, p["texte"], gras=True)
             debut = f"Pendant le profil {arbitre.profil} : " if arbitre.profil else ""
             self.paragraphe(f"{debut}{fmt.enumeration(ralenties, NB_NOMS_ARRIERE_PLAN)}. "
-                            "Elles reprennent leur vitesse dès qu'elles servent.", x, y + 30, largeur, COURANT, p["texte_second"])
+                            + ("Elles reprennent leur vitesse dès qu'elles servent." if pluriel
+                               else "Elle reprend sa vitesse dès qu'elle sert."), x, y + 30, largeur, COURANT, p["texte_second"])
             return
         reglages = self.d.reglages
         if not reglages.mode_efficacite:

@@ -84,7 +84,7 @@ class PageReglages(Page):
                                        demarrage.est_actif(), self._basculer_demarrage if installee else None,
                                        erreur=bool(self._erreur_demarrage))
         pos = self._ligne_interrupteur("auto", x, pos, largeur, "Mode automatique",
-                                       "Dégonfle et ferme les applis inactives quand la mémoire sature.",
+                                       "Ferme les applis inactives quand la mémoire sature.",
                                        self._r.mode_auto, self.d.basculer_mode_auto)
         pos = self._ligne_interrupteur("efficacite", x, pos, largeur, "Mode efficacité",
                                        "Pendant un jeu ou une tâche lourde, ralentit les applis endormies en arrière-plan.",
