@@ -103,3 +103,10 @@ Grande fenêtre écrite sur la branche `mac-0.3`, version `0.4.0`, CI macOS vert
 - **Journal** et **Réglages** (ouverture à la connexion, mode automatique, mode efficacité, thème, seuils, listes).
 
 Écarts propres au Mac, à valider : icônes SF Symbols dans le menu, barre de titre transparente, « À propos » standard de macOS, avis en haut à droite.
+
+## 11. Réalisation de la 0.5 (2026-11-21)
+
+Piste choisie par Cédric pour se démarquer : RamWatch raconte ce qui s'est passé. Même travail sous Windows (0.10.0), même branche `recits`.
+
+- **Bilan, « Ce qui s'est passé »** : trois derniers ralentissements des 24 h, le plus récent d'abord. Sur Mac, le niveau d'une mesure passée se lit sur la part libre (le niveau de pression de macOS n'est pas gardé dans l'historique). La courbe passe à 300 points et la page défile.
+- **Conseils, « Assez de mémoire ? »** : `resume.csv` tenu au démarrage (avant la purge de l'historique) et à minuit. « Au prochain Mac, visez 32 Go » : la mémoire d'un Mac ne s'ajoute pas. Compte dans la pastille du menu seulement s'il recommande plus de mémoire.
