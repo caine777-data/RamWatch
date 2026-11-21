@@ -40,7 +40,7 @@ namespace RamWatch
 
     internal static class Historique
     {
-        private const int JOURS_CONSERVES = 7;
+        public const int JOURS_CONSERVES = 7;      // public : Resume.cs résume les jours avant qu'ils quittent l'historique
         private const int INTERVALLE_MESURE_S = 60; // assez fin pour voir un pic, 10 000 lignes par semaine
         private const string FORMAT_DATE = "yyyy-MM-ddTHH:mm:ss";
         public static readonly string Chemin = Path.Combine(Reglages.Dossier, "historique.csv");

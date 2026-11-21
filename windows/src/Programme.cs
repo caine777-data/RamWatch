@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.9.2";
+        public const string VERSION = "0.10.0";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
@@ -70,6 +70,7 @@ namespace RamWatch
         private int _dernierPourcent = -1;
         private int _dernierNiveau = -1;
         private int _derniereTaille = -1;
+        private DateTime _jourResume = Horloge.Maintenant().Date;   // dernier jour où resume.csv a été tenu à jour
 
         public ContexteRamWatch(bool ouvrirPanneau, bool ouvrirFenetre)
         {
@@ -79,6 +80,8 @@ namespace RamWatch
             Charte.Appliquer(_reglages.Theme);
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += SurPreferencesWindows;
             Journal.Purger();
+            // Résumer avant de purger : les jours qui vont quitter l'historique passent dans resume.csv.
+            Resume.MettreAJour(_reglages.Seuils, Horloge.Maintenant(), Resume.RamInstallee());
             Historique.Purger();
             _arbitre = new Arbitre(_reglages, Notifier);
             _modeJeu = new ModeJeu(_reglages, Notifier);
@@ -141,6 +144,11 @@ namespace RamWatch
             if (groupesFrais) _groupes = _suivi.Echantillonner();
 
             Historique.Mesurer(_etat, _groupes, _processeur);
+            if (Horloge.Maintenant().Date != _jourResume)   // minuit passé : la veille est complète
+            {
+                _jourResume = Horloge.Maintenant().Date;
+                Resume.MettreAJour(_reglages.Seuils, Horloge.Maintenant(), _etat.TotalPhysiqueOctets);
+            }
             if (_panneau.Visible) _panneau.MettreAJour(_etat, _groupes);
             if (groupesFrais) _modeJeu.Suivre(_groupes);
             _arbitre.Surveiller(_etat, _groupes, groupesFrais, _reglages.ModeAuto);
@@ -282,7 +290,7 @@ namespace RamWatch
                     { "Accueil", new PageAccueil(etat, groupes, delegate { return _arbitre.Profil; }, _reglages, BasculerModeAuto) },
                     { "Applis", new PageApplis(groupes, _reglages, _arbitre) },
                     { "Processeur", new PageProcesseur(groupes, _processeur, _reglages, _arbitre, BasculerEfficacite) },
-                    { "Bilan", new PageBilan() },
+                    { "Bilan", new PageBilan(_reglages) },
                     { "Conseils", conseils },
                     { "Journal", new PageJournal() },
                     { "Réglages", new PageReglages(_reglages, DefinirModeAuto, BasculerEfficacite, DefinirTheme, groupes) }

@@ -9,7 +9,10 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 
 namespace RamWatch
@@ -18,6 +21,8 @@ namespace RamWatch
     {
         private const int MARGE = 24, ECART = 12;
         private const int HAUT_CARTES = 64, HAUTEUR_CARTE = 96;
+        private const int HAUTEUR_COURBE = 300;         // la page défile ; à 300, le premier récit reste visible sans défiler
+        private const int NB_RECITS = 3;
         private const int HEURES = 24;
         private const int SEUIL_PIC = 90;               // % de mémoire engagée
         private const int NB_PICS_NOMMES = 3;
@@ -28,15 +33,46 @@ namespace RamWatch
         private List<GainHistorique> _gains = new List<GainHistorique>();
         private DateTime _debut, _fin;
         private DateTime _relecture = DateTime.MinValue;
+        private readonly Reglages _reglages;
+        private List<KeyValuePair<int, string>> _recits = new List<KeyValuePair<int, string>>();   // (niveau, texte), le plus récent d'abord
+
+        public PageBilan(Reglages reglages) { _reglages = reglages; }
 
         public override bool Actualiser()
         {
-            if (DateTime.Now < _relecture) return false;
-            _relecture = DateTime.Now.AddSeconds(RELECTURE_S);
-            _fin = DateTime.Now;
+            if (Horloge.Maintenant() < _relecture) return false;
+            _relecture = Horloge.Maintenant().AddSeconds(RELECTURE_S);
+            _fin = Horloge.Maintenant();
             _debut = _fin.AddHours(-HEURES);
             Historique.Lire(_debut, out _points, out _gains);
+            _recits = Raconter(_fin);
             return false;
+        }
+
+        private List<KeyValuePair<int, string>> Raconter(DateTime maintenant)
+        {
+            List<KeyValuePair<int, string>> recits = new List<KeyValuePair<int, string>>();
+            List<Episode> trouves = Recits.Episodes(_points, _reglages.Seuils, maintenant);
+            if (trouves.Count == 0) return recits;
+            // Le journal garde 30 jours : seules les lignes des dernières 24 h (et la veille, pour l'état
+            // du mode automatique ou d'une partie au début de la période) servent au récit.
+            string depuis = _debut.AddDays(-1).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            List<LigneJournal> lignes = new List<LigneJournal>();
+            try
+            {
+                if (File.Exists(Journal.Chemin))
+                    foreach (string brute in File.ReadAllLines(Journal.Chemin, Encoding.UTF8))
+                    {
+                        if (brute.Length < 19 || string.CompareOrdinal(brute.Substring(0, 19), depuis) < 0) continue;
+                        LigneJournal ligne = Recits.LireLigne(brute);
+                        if (ligne != null) lignes.Add(ligne);
+                    }
+            }
+            catch (IOException) { }   // journal momentanément pris : récits sans les actions, au prochain tour ils y seront
+            foreach (Episode e in Enumerable.Reverse(trouves.Skip(Math.Max(0, trouves.Count - NB_RECITS)).ToList()))
+                recits.Add(new KeyValuePair<int, string>(e.NiveauMax,
+                    Recits.Raconter(e, _points, lignes, _gains, _reglages.ModeAuto, maintenant)));
+            return recits;
         }
 
         protected override void DessinerPage(Graphics g, RectangleF zone)
@@ -46,9 +82,41 @@ namespace RamWatch
             Font police = Polices.Normale(9.5f);
             Texte(g, "Les dernières 24 heures, mesurées sur ce PC", police, Charte.TexteSecond, apresTitre, zone.Y + S(27));
 
-            DessinerCartes(g, x, zone.Y + S(HAUT_CARTES), largeur);
-            float yCourbe = zone.Y + S(HAUT_CARTES + HAUTEUR_CARTE + ECART);
-            DessinerCourbe(g, new RectangleF(x, yCourbe, largeur, zone.Bottom - S(MARGE) - yCourbe));
+            // Zone qui défile : cartes un peu plus étroites pour laisser place à l'ascenseur.
+            float haut = zone.Y + S(HAUT_CARTES);
+            float y = DebutDefilement(g, new RectangleF(x, haut, largeur, Math.Max(0, zone.Bottom - S(MARGE) - haut)));
+            float utile = largeur - S(ECART);
+            DessinerCartes(g, x, y, utile);
+            y += S(HAUTEUR_CARTE + ECART);
+            DessinerCourbe(g, new RectangleF(x, y, utile, S(HAUTEUR_COURBE)));
+            y += S(HAUTEUR_COURBE + ECART);
+            y += DessinerRecits(g, x, y, utile);
+            FinDefilement(g, y);
+        }
+
+        // Carte « Ce qui s'est passé » : un récit par ralentissement ; renvoie sa hauteur.
+        private float DessinerRecits(Graphics g, float x, float y, float largeur)
+        {
+            Font police = Polices.Normale(10f);
+            if (_recits.Count == 0)
+            {
+                Carte(g, new RectangleF(x, y, largeur, S(84)), "Ce qui s'est passé");
+                Texte(g, "Aucun ralentissement sur ces 24 heures.", police, Charte.TexteSecond, x + S(16), y + S(46));
+                return S(84);
+            }
+            float largeurTexte = largeur - S(32 + 18);
+            float[] hauteurs = _recits.Select(r => HauteurParagraphe(g, r.Value, police, largeurTexte)).ToArray();
+            float hauteur = S(46) + hauteurs.Sum() + S(ECART) * (hauteurs.Length - 1) + S(16);
+            Carte(g, new RectangleF(x, y, largeur, hauteur), "Ce qui s'est passé");
+            float ty = y + S(46);
+            for (int i = 0; i < _recits.Count; i++)
+            {
+                // Pastille orange ou rouge : le pire niveau atteint pendant l'épisode.
+                Dessin.Remplir(g, Charte.Niveau(_recits[i].Key), new RectangleF(x + S(16), ty + S(5), S(10), S(10)), S(5));
+                Paragraphe(g, _recits[i].Value, police, Charte.Texte, new RectangleF(x + S(16 + 18), ty, largeurTexte, hauteurs[i]));
+                ty += hauteurs[i] + S(ECART);
+            }
+            return hauteur;
         }
 
         private void DessinerCartes(Graphics g, float x, float y, float largeur)

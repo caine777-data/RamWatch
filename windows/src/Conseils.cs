@@ -30,14 +30,12 @@ namespace RamWatch
         };
         private const long TAILLE_DEMARRAGE_OCTETS = 300L * 1024 * 1024;
         private const double INUTILISEE_H = 2;          // aucune activité depuis 2 h : elle ne sert pas
-        private const int SEUIL_SATURATION = 90;        // % de mémoire engagée
-        private const int JOURS_SATURES_MIN = 3;        // sur les 7 jours de l'historique
 
+        // L'ancien conseil « Ajouter de la RAM » est devenu « Assez de mémoire ? » (Resume.cs), chiffré sur 30 jours.
         /// <summary>Conseils valables sur ce PC, du plus utile au moins utile.</summary>
-        public static List<Conseil> Calculer(List<GroupeProcessus> groupes, List<PointHistorique> semaine, EtatMemoire etat)
+        public static List<Conseil> Calculer(List<GroupeProcessus> groupes, EtatMemoire etat)
         {
             List<Conseil> conseils = new List<Conseil>();
-            AjouterSiNonNul(conseils, AjouterDeLaRam(semaine, etat));
             AjouterSiNonNul(conseils, FichierEchange(etat));
             AjouterSiNonNul(conseils, NettoyeurInstalle(groupes));
             conseils.AddRange(DemarrageInutile(groupes));
@@ -46,20 +44,6 @@ namespace RamWatch
         }
 
         private static void AjouterSiNonNul(List<Conseil> conseils, Conseil c) { if (c != null) conseils.Add(c); }
-
-        // Saturation plusieurs jours de la semaine : aucun réglage ne remplacera de la RAM en plus.
-        private static Conseil AjouterDeLaRam(List<PointHistorique> semaine, EtatMemoire etat)
-        {
-            int jours = semaine.Where(p => p.Commit >= SEUIL_SATURATION).Select(p => p.Quand.Date).Distinct().Count();
-            if (jours < JOURS_SATURES_MIN || etat == null) return null;
-            int goInstalles = (int)Math.Round(etat.TotalPhysiqueOctets / (1024.0 * 1024 * 1024));
-            return new Conseil
-            {
-                Titre = "Ajouter de la RAM",
-                Texte = "La mémoire a dépassé " + SEUIL_SATURATION + " % " + jours + " jours sur les 7 derniers. RamWatch limite les dégâts, "
-                    + "mais seule de la RAM en plus règle le problème : passer de " + goInstalles + " à " + (goInstalles * 2) + " Go suffirait."
-            };
-        }
 
         // PagingFiles : « ?:\pagefile.sys » ou « C:\pagefile.sys 0 0 » = géré par Windows ;
         // « C:\pagefile.sys 1024 4096 » = tailles fixes en Mo ; vide = aucun fichier d'échange.
