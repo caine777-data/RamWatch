@@ -7,19 +7,21 @@ l'historique) et la part libre annoncée par macOS. Il n'y a pas de dégonflage 
 aucun gain temporaire : tous les gains notés sont durables et l'or leur est réservé (charte § 2).
 
 Le dessin passe uniquement par les aides de Page ; les calculs (épisodes de pic, segments de
-courbe) sont des fonctions pures de ce module.
+courbe) sont des fonctions pures de ce module, les récits de ralentissement viennent de recits.py.
 """
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from . import charte, historique, horloge
+from . import charte, historique, horloge, journal, recits
 from . import format as fmt
 from .historique import GainHistorique, PointHistorique
 from .pages import COURANT, DETAIL, ECART, GRAND_CHIFFRE, MARGE, PETIT, Donnees, Page
 
 HAUT_CARTES = 64
 HAUTEUR_CARTE = 96
+HAUTEUR_COURBE = 400           # la page défile : la courbe garde sa taille, les récits passent dessous
+NB_RECITS = 3
 HEURES = 24
 SEUIL_PIC = 90                 # % de pression mémoire
 NB_PICS_NOMMES = 3
@@ -70,6 +72,7 @@ class PageBilan(Page):
         self._fin = horloge.maintenant()
         self._debut = self._fin - timedelta(hours=HEURES)
         self._prochaine_lecture: datetime | None = None
+        self._recits: list[tuple[int, str]] = []   # (niveau, texte), le plus récent d'abord
 
     def actualiser(self) -> bool:
         maintenant = horloge.maintenant()
@@ -79,7 +82,24 @@ class PageBilan(Page):
         self._fin = maintenant
         self._debut = maintenant - timedelta(hours=HEURES)
         self._points, self._gains = historique.lire(self._debut)
+        self._recits = self._raconter(maintenant)
         return False
+
+    def _raconter(self, maintenant: datetime) -> list[tuple[int, str]]:
+        trouves = recits.episodes(self._points, self.d.reglages.seuils, maintenant)[-NB_RECITS:]
+        if not trouves:
+            return []
+        # Le journal garde 30 jours : seules les lignes des dernières 24 h (et la veille, pour l'état
+        # du mode automatique ou d'une partie au début de la période) servent au récit.
+        depuis = (self._debut - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+        lignes = []
+        if journal.chemin().exists():
+            for brute in journal.chemin().read_text(encoding="utf-8-sig").splitlines():
+                if brute[:19] >= depuis and (li := recits.lire_ligne(brute)) is not None:
+                    lignes.append(li)
+        mode_auto = self.d.reglages.mode_auto
+        return [(e.niveau_max, recits.raconter(e, self._points, lignes, self._gains, mode_auto, maintenant))
+                for e in reversed(trouves)]
 
     # --- Dessin ----------------------------------------------------------------------------
 
@@ -88,9 +108,34 @@ class PageBilan(Page):
         apres_titre = self.titre_page(self.titre, gauche, y + 20)
         self.texte("Les dernières 24 heures, mesurées sur ce Mac", apres_titre, y + 26, COURANT, self.p["texte_second"])
 
-        self._dessiner_cartes(gauche, y + HAUT_CARTES, utile)
-        haut_courbe = y + HAUT_CARTES + HAUTEUR_CARTE + ECART
-        self._dessiner_courbe(gauche, haut_courbe, utile, y + hauteur - MARGE - haut_courbe)
+        haut = y + HAUT_CARTES
+        cy = self.debut_defilement(gauche, haut, utile, y + hauteur - MARGE - haut)
+        largeur_cartes = utile - ECART  # place pour l'ascenseur
+        self._dessiner_cartes(gauche, cy, largeur_cartes)
+        cy += HAUTEUR_CARTE + ECART
+        self._dessiner_courbe(gauche, cy, largeur_cartes, HAUTEUR_COURBE)
+        cy += HAUTEUR_COURBE + ECART
+        cy += self._dessiner_recits(gauche, cy, largeur_cartes)
+        self.fin_defilement(cy)
+
+    def _dessiner_recits(self, x: float, y: float, largeur: float) -> float:
+        """Carte « Ce qui s'est passé » : un récit par ralentissement ; renvoie sa hauteur."""
+        p = self.p
+        largeur_texte = largeur - 32 - 18
+        if not self._recits:
+            self.carte(x, y, largeur, 84, "Ce qui s'est passé")
+            self.texte("Aucun ralentissement sur ces 24 heures.", x + 16, y + 46, COURANT, p["texte_second"])
+            return 84
+        hauteurs = [self.hauteur_paragraphe(texte, largeur_texte, COURANT) for _, texte in self._recits]
+        hauteur = 46 + sum(hauteurs) + ECART * (len(hauteurs) - 1) + 16
+        self.carte(x, y, largeur, hauteur, "Ce qui s'est passé")
+        ty = y + 46
+        for (niveau, texte), h in zip(self._recits, hauteurs, strict=True):
+            # Pastille orange ou rouge : le pire niveau atteint pendant l'épisode.
+            self.remplir(x + 16, ty + 5, 10, 10, 5, charte.aplat_niveau(niveau))
+            self.paragraphe(texte, x + 16 + 18, ty, largeur_texte, COURANT, p["texte"])
+            ty += h + ECART
+        return hauteur
 
     def _dessiner_cartes(self, x: float, y: float, largeur: float) -> None:
         p = self.p

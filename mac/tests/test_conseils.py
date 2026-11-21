@@ -24,35 +24,6 @@ def test_aucune_donnee_aucun_conseil(temps):
     assert c.conseils([], []) == []
 
 
-def test_ram_declenche_trois_jours_satures(temps):
-    debut = horloge.maintenant()
-    pts = [point(debut - timedelta(days=j), pression=92) for j in (1, 3, 5)]
-    resultat = c.conseils(pts, [])
-    assert [x.titre for x in resultat] == ["Prévoir plus de mémoire"]
-    assert "3 jours" in resultat[0].texte
-
-
-def test_ram_non_declenche_deux_jours(temps):
-    debut = horloge.maintenant()
-    pts = [point(debut - timedelta(days=j), pression=95) for j in (1, 2)]
-    assert titres(pts) == []
-
-
-def test_ram_compte_des_jours_distincts(temps):
-    # Beaucoup de mesures le même jour ne font qu'un jour saturé.
-    debut = horloge.maintenant()
-    pts = [point(debut - timedelta(minutes=m), pression=99) for m in range(30)]
-    assert titres(pts) == []
-
-
-def test_ram_seuil_exact_et_en_dessous(temps):
-    debut = horloge.maintenant()
-    sur = [point(debut - timedelta(days=j), pression=90) for j in (1, 2, 3)]
-    sous = [point(debut - timedelta(days=j), pression=89) for j in (1, 2, 3)]
-    assert titres(sur) == ["Prévoir plus de mémoire"]
-    assert titres(sous) == []
-
-
 def test_swap_declenche_au_dessus_de_la_moitie(temps):
     pts = [point(horloge.maintenant(), swap=RAM // 2 + 1)]
     resultat = c.conseils(pts, [])
@@ -87,4 +58,4 @@ def test_ordre_des_conseils(temps):
     maintenant = horloge.maintenant()
     pts = [point(maintenant - timedelta(days=j), pression=95, swap=RAM) for j in (1, 2, 3)]
     assert titres(pts, [groupe("CleanMyMac")]) == [
-        "Prévoir plus de mémoire", "Le disque sert de mémoire", "Un outil qui vide la mémoire tourne"]
+        "Le disque sert de mémoire", "Un outil qui vide la mémoire tourne"]

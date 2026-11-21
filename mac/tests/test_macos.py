@@ -227,7 +227,7 @@ class _ArbitreFictif:
 def _fenetre_fictive(theme):
     from datetime import datetime
 
-    from ramwatch import historique, journal
+    from ramwatch import historique, journal, resume
     from ramwatch.appli import creer_fenetre
     from ramwatch.fermetures import SuiviFermetures
     from ramwatch.niveaux import PRESSION_ELEVEE, EtatMemoire
@@ -247,11 +247,23 @@ def _fenetre_fictive(theme):
         lignes.append(f"M;{quand:%Y-%m-%dT%H:%M:%S};{pression};{100 - pression};"
                       f"{(2 + i // 60 % 5) * 1024 * MO};{16 * 1024 * MO};{'Google Chrome' if i < 750 else 'ComfyUI'};"
                       f"{(3 + i // 60 % 4) * 1024 * MO};{20 + (i // 7 * 11) % 30}")
-    lignes.append(f"G;{datetime.now() - timedelta(hours=2):%Y-%m-%dT%H:%M:%S};1;Fermeture;Microsoft Teams;{1800 * MO}")
+    second_pic = debut + timedelta(minutes=1003)
+    lignes.append(f"G;{second_pic:%Y-%m-%dT%H:%M:%S};1;Fermeture;Microsoft Teams;{1800 * MO}")
     historique.chemin().write_text("\n".join(lignes) + "\n", encoding="utf-8")
     journal.ecrire("Démarrage", "RamWatch", "version Mac 0.4.0")
     journal.ecrire("Fermé", "Microsoft Teams", "1,8 Go libérés")
     journal.ecrire("Sans réponse", "Pages", "rien n'est fermé, nouvelle demande dans 30 min au plus tôt")
+    # Récits du Bilan : un refus pendant le premier pic, une fermeture par RamWatch pendant le second.
+    with open(journal.chemin(), "a", encoding="utf-8") as f:
+        for quand, action, appli, detail in (
+                (debut + timedelta(minutes=505), "Annulé", "Pages", "fermeture annulée"),
+                (second_pic - timedelta(seconds=12), "Fermeture", "Microsoft Teams", "1,8 Go, après préavis"),
+                (second_pic, "Fermé", "Microsoft Teams", "1,8 Go libérés")):
+            f.write(f"{quand:%Y-%m-%d %H:%M:%S}  {action:<14}{appli} : {detail}\n")
+    # « Assez de mémoire ? » : dix jours résumés, au rouge 2 h 10 par jour, jusqu'à 21 Go demandés.
+    resume.chemin().write_text("".join(
+        f"J;{(datetime.now() - timedelta(days=j)).date().isoformat()};900;130;{(21 if j == 4 else 18) * 1024 * MO};"
+        f"{16 * 1024 * MO}\n" for j in range(10, 0, -1)), encoding="utf-8")
     applis = []
     for nom, mo, coeurs, minutes in (("Google Chrome", 4200, 0.3, 0), ("ComfyUI", 3900, 1.2, 2),
                                      ("Microsoft Teams", 1800, 0.0, 47),

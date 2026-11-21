@@ -12,6 +12,7 @@ Conseils de Windows écartés, parce qu'ils n'ont pas de sens sur Mac :
   - applis lourdes au démarrage : RamWatch Mac ne lit pas les éléments d'ouverture de session,
     et en afficher sans mesure serait une liste générique.
 Deux conseils propres à macOS les remplacent : le swap très utilisé et le vidage de mémoire.
+L'ancien « Prévoir plus de mémoire » est devenu « Assez de mémoire ? » (resume.py), chiffré sur 30 jours.
 
 Sur Mac, l'historique range la pression mémoire % dans « commit », le swap utilisé dans
 « commit octets » et la RAM installée dans « limite octets » (voir historique.py).
@@ -23,8 +24,6 @@ from . import format as fmt
 from .groupes import Groupe
 from .historique import PointHistorique
 
-SEUIL_SATURATION = 90   # % de pression mémoire
-JOURS_SATURES_MIN = 3   # sur les 7 jours de l'historique
 PART_SWAP_MAX = 0.5     # swap utilisé au-delà de la moitié de la RAM installée
 
 # Outils qui vident la mémoire des applis à intervalles fixes. Comparés sans la casse, par
@@ -45,20 +44,8 @@ def conseils(points: list[PointHistorique], groupes: list[Groupe]) -> list[Conse
 
     points : mesures des 7 derniers jours (historique.lire) ; groupes : applis en cours.
     """
-    trouves = (_ajouter_de_la_ram(points), _swap_tres_utilise(points), _videur_de_memoire(groupes))
+    trouves = (_swap_tres_utilise(points), _videur_de_memoire(groupes))
     return [c for c in trouves if c is not None]
-
-
-def _ajouter_de_la_ram(points: list[PointHistorique]) -> Conseil | None:
-    # Saturation plusieurs jours de la semaine : aucun réglage ne remplacera de la mémoire en plus.
-    jours = len({p.quand.date() for p in points if p.commit >= SEUIL_SATURATION})
-    if jours < JOURS_SATURES_MIN:
-        return None
-    return Conseil(
-        "Prévoir plus de mémoire",
-        f"La pression mémoire a dépassé {SEUIL_SATURATION} % {jours} jours sur les 7 derniers. RamWatch limite les dégâts, "
-        "mais seule une machine mieux dotée en mémoire règle le problème. Sur un Mac récent, la mémoire ne s'ajoute pas : "
-        "elle se choisit à l'achat. En attendant, fermer les applis qui ne servent plus soulage ce Mac.")
 
 
 def _swap_tres_utilise(points: list[PointHistorique]) -> Conseil | None:

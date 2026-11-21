@@ -19,7 +19,7 @@ from AppKit import (
 )
 from Foundation import NSObject, NSTimer
 
-from . import VERSION, actions, demarrage, historique, journal, sondes, systeme
+from . import VERSION, actions, demarrage, historique, horloge, journal, resume, sondes, systeme
 from . import format as fmt
 from .anticipation import Anticipation
 from .arbitre import Arbitre, Branchements
@@ -63,6 +63,7 @@ class Controleur(NSObject):
         if self is None:
             return None
         self.reglages = Reglages.charger()
+        self._jour_resume = horloge.maintenant().date()  # dernier jour où resume.csv a été tenu à jour
         self.lecteur = LecteurProcessus()
         self.suivi = SuiviActivite()
         self.processeur = ProcesseurTotal()
@@ -96,6 +97,8 @@ class Controleur(NSObject):
 
     def applicationDidFinishLaunching_(self, _notification):
         journal.purger()
+        # Résumer avant de purger : les jours qui vont quitter l'historique passent dans resume.csv.
+        resume.mettre_a_jour(self.reglages.seuils, horloge.maintenant())
         historique.purger()
         journal.ecrire("Démarrage", "RamWatch", f"version Mac {VERSION}")
         self.proposer_lancement_session()
@@ -145,6 +148,9 @@ class Controleur(NSObject):
         self.arbitre.surveiller(self.etat, self.groupes)
         self.mode_jeu.suivre(self.groupes)
         historique.mesurer(self.etat, self.groupes, self.processeur.moyenne_depuis_dernier_appel())
+        if horloge.maintenant().date() != self._jour_resume:  # minuit passé : la veille est complète
+            self._jour_resume = horloge.maintenant().date()
+            resume.mettre_a_jour(self.reglages.seuils, horloge.maintenant())
 
         seuils = self.reglages.seuils
         niveau = self.etat.niveau(seuils)
