@@ -287,6 +287,10 @@ def test_les_pages_de_la_grande_fenetre_se_dessinent(appkit, tmp_path, theme):
         sortie = dossier_captures(tmp_path) / f"fenetre-{nom.lower().replace('é', 'e')}-{theme.lower()}.png"
         fenetre.capturer(str(sortie), nom)
         assert sortie.stat().st_size > 20000, nom
+    # Le Bilan défile : une seconde capture montre les récits en entier, tout en bas.
+    while fenetre.pages["Bilan"].molette(-1):
+        pass
+    fenetre.capturer(str(dossier_captures(tmp_path) / f"fenetre-bilan-bas-{theme.lower()}.png"), "Bilan")
 
 
 @macos

@@ -20,7 +20,7 @@ from .pages import COURANT, DETAIL, ECART, GRAND_CHIFFRE, MARGE, PETIT, Donnees,
 
 HAUT_CARTES = 64
 HAUTEUR_CARTE = 96
-HAUTEUR_COURBE = 400           # la page défile : la courbe garde sa taille, les récits passent dessous
+HAUTEUR_COURBE = 300           # la page défile ; à 300, le premier récit reste visible sans défiler
 NB_RECITS = 3
 HEURES = 24
 SEUIL_PIC = 90                 # % de pression mémoire
