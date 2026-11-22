@@ -14,12 +14,15 @@ namespace RamWatch
         private const float ECART_YEUX = 42, DECALAGE_YEUX = 6;
         private const float RAYON_BLANC = 38, RAYON_FOND = 31, RAYON_JAUGE = 25, EPAISSEUR_JAUGE = 9;
         private const float GROSSISSEMENT_ALERTE = 2;        // yeux grands ouverts au rouge
+        // Le voile du sommeil couvre 55 % de l'œil (paupieres = 1) ; à cette valeur, il le couvre en entier.
+        private const float PART_MI_CLOS = 0.55f;
+        public const float PAUPIERES_FERMEES = 1 / PART_MI_CLOS;
 
         /// <summary>Dessine le hibou.</summary>
         /// <param name="echelle">Points par unité de la maquette (DPI compris).</param>
         /// <param name="valeurGauche">0 à 100 : remplissage de la jauge de gauche (RAM libre).</param>
         /// <param name="valeurDroite">0 à 100 : remplissage de la jauge de droite (mémoire engagée).</param>
-        /// <param name="paupieres">0 yeux ouverts, 1 mi-clos (endormi).</param>
+        /// <param name="paupieres">0 yeux ouverts, 1 mi-clos (endormi), PAUPIERES_FERMEES fermés (clignement).</param>
         /// <param name="eclat">0 à 1 : éclat d'or dans l'œil droit (content).</param>
         /// <param name="texteGauche">Valeur écrite au centre de l'œil gauche, ou null.</param>
         public static void Dessiner(Graphics g, PointF centre, float echelle, float valeurGauche, float valeurDroite,
@@ -85,7 +88,8 @@ namespace RamWatch
                     using (Brush b = new SolidBrush(Charte.Sombre.Texte)) g.FillPath(b, trace);
                 }
 
-            // Paupières : un voile couleur du corps qui descend sur le haut de l'œil (endormi).
+            // Paupières : un voile couleur du corps qui descend sur le haut de l'œil (1 : endormi,
+            // mi-clos ; PAUPIERES_FERMEES : clignement, l'œil entièrement couvert).
             if (paupieres > 0.01f)
                 using (GraphicsPath contour = new GraphicsPath())
                 {
@@ -93,7 +97,7 @@ namespace RamWatch
                     Region avant = g.Clip;
                     g.SetClip(contour, CombineMode.Intersect);
                     using (Brush voile = new SolidBrush(Charte.Sombre.Nuit800))
-                        g.FillRectangle(voile, o.X - rb, o.Y - rb, 2 * rb, 2 * rb * 0.55f * paupieres);
+                        g.FillRectangle(voile, o.X - rb, o.Y - rb, 2 * rb, 2 * rb * PART_MI_CLOS * paupieres);
                     g.Clip = avant;
                 }
 

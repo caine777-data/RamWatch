@@ -246,6 +246,20 @@ namespace RamWatch
         [DllImport("dwmapi.dll")]
         public static extern int DwmSetWindowAttribute(IntPtr fenetre, int attribut, ref int valeur, int taille);
 
+        // Réglage « Effets d'animation » de Windows (Accessibilité > Effets visuels) : coupé, RamWatch
+        // ne fait plus cligner ni sursauter le hibou et pose ses jauges sans glissement.
+        private const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+
+        [DllImport("user32.dll")]
+        private static extern bool SystemParametersInfo(uint action, uint parametre, out bool valeur, uint inutilise);
+
+        /// <summary>Vrai si l'utilisateur garde les animations (valeur par défaut si Windows ne répond pas).</summary>
+        public static bool AnimationsActives()
+        {
+            bool actives;
+            return !SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, out actives, 0) || actives;
+        }
+
         // --- Compteurs de performance (PDH), pour le diagnostic « ce n'est pas la mémoire » ---
         // PdhAddEnglishCounter accepte le nom anglais du compteur sur un Windows français : les noms
         // traduits (« Disque physique », « % d'inactivité ») changeraient d'une langue à l'autre.

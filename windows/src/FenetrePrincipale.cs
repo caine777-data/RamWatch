@@ -100,7 +100,15 @@ namespace RamWatch
         {
             if (!_pages.ContainsKey(page)) return;
             _page = page;
+            RejouerAccueil();
             Actualiser();
+        }
+
+        // À chaque arrivée sur l'Accueil, ses jauges se remplissent depuis zéro (animation de 0.13.0).
+        private void RejouerAccueil()
+        {
+            PageAccueil accueil = Page as PageAccueil;
+            if (accueil != null) accueil.Rejouer();
         }
 
         private void Ajouter(string glyphe, string libelle, string page, Action ouvrir, bool enBas)
@@ -148,7 +156,7 @@ namespace RamWatch
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
-            if (Visible) { Actualiser(); _rafraichir.Start(); }
+            if (Visible) { RejouerAccueil(); Actualiser(); _rafraichir.Start(); }
             else
             {
                 _animation.Stop();

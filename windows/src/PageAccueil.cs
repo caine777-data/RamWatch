@@ -31,6 +31,8 @@ namespace RamWatch
         // Valeurs affichées, qui rejoignent les valeurs réelles en douceur.
         private float _gauche, _droite, _paupieres, _eclat;
         private float _cibleGauche, _cibleDroite, _ciblePaupieres, _cibleEclat;
+        private readonly AnimationHibou _animationHibou = new AnimationHibou(new Random());
+        private bool _reduire;   // l'utilisateur a demandé à Windows de réduire les animations
         private long _inactifAvant, _totalAvant;
         private int _processeur;
         private long _durable = -1, _temporaire;
@@ -54,10 +56,12 @@ namespace RamWatch
         public bool Actualiser()
         {
             EtatMemoire e = _etat();
+            _reduire = !Natif.AnimationsActives();
             if (e != null)
             {
                 _cibleGauche = e.PourcentDisponible;
                 _cibleDroite = e.PourcentCommit;
+                _animationHibou.Suivre(e.Niveau, _reduire);
             }
             _ciblePaupieres = _reglages.ModeAuto ? 0 : 1;   // endormi quand le mode automatique est coupé
             MesurerProcesseur();
@@ -70,7 +74,13 @@ namespace RamWatch
         /// <summary>Une image d'animation ; vrai tant qu'une valeur n'a pas rejoint sa cible.</summary>
         public bool Animer()
         {
-            bool bouge = false;
+            if (_reduire)
+            {
+                // Animations réduites : chaque valeur prend aussitôt sa cible.
+                _gauche = _cibleGauche; _droite = _cibleDroite; _paupieres = _ciblePaupieres; _eclat = _cibleEclat;
+                return false;
+            }
+            bool bouge = _animationHibou.Avancer(_ciblePaupieres >= 1, _reduire);
             _gauche = Rapprocher(_gauche, _cibleGauche, 0.3f, ref bouge);
             _droite = Rapprocher(_droite, _cibleDroite, 0.3f, ref bouge);
             _paupieres = Rapprocher(_paupieres, _ciblePaupieres, 0.01f, ref bouge);
@@ -108,6 +118,14 @@ namespace RamWatch
             if (_durable >= 0 && durable > _durable) _contentJusqua = DateTime.Now.AddSeconds(DUREE_CONTENT_S);
             _durable = durable;
             _temporaire = gains.Where(x => !x.Durable).Sum(x => x.Octets);
+        }
+
+        /// <summary>La fenêtre s'ouvre sur l'Accueil : les jauges repartent de zéro et se remplissent.</summary>
+        public void Rejouer()
+        {
+            if (_reduire) return;
+            _gauche = 0;
+            _droite = 0;
         }
 
         public bool EstCliquable(Point p) { return _interrupteur.Contains(p); }
@@ -150,9 +168,11 @@ namespace RamWatch
 
             RectangleF hero = new RectangleF(x, zone.Y + s(HAUT_HERO), largeur, s(HAUTEUR_HERO));
             Dessin.Carte(g, hero, s(12));
-            DessinHibou.Dessiner(g, new PointF(hero.X + s(150), hero.Y + s(96)), echelle, _gauche, _droite,
+            // Clignement : les paupières se ferment entièrement, par-dessus le mi-clos du sommeil.
+            float paupieres = Math.Max(_paupieres, _animationHibou.Clignement * DessinHibou.PAUPIERES_FERMEES);
+            DessinHibou.Dessiner(g, new PointF(hero.X + s(150) + s(_animationHibou.Sursaut), hero.Y + s(96)), echelle, _gauche, _droite,
                 // Espace fine insécable avant « % » : le chiffre tient dans l'œil sans toucher l'anneau.
-                etat.NiveauRam, etat.NiveauCommit, _paupieres, _eclat, Math.Round(_gauche) + "\u202F%", Math.Round(_droite) + "\u202F%");
+                etat.NiveauRam, etat.NiveauCommit, paupieres, _eclat, Math.Round(_gauche) + "\u202F%", Math.Round(_droite) + "\u202F%");
             DessinerEtat(g, etat, hero.X + s(300), hero.Y + s(44), s);
 
             float yRangee = hero.Bottom + s(ECART);
