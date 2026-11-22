@@ -19,13 +19,17 @@ _NUIT = charte.palette(False)
 ECART_YEUX, DECALAGE_YEUX = 42, 6
 RAYON_BLANC, RAYON_FOND, RAYON_JAUGE, EPAISSEUR_JAUGE = 38, 31, 25, 9
 GROSSISSEMENT_ALERTE = 2   # yeux grands ouverts au rouge
+# Le voile du sommeil couvre 55 % de l'œil (paupieres = 1) ; à PAUPIERES_FERMEES, il le couvre en entier.
+PART_MI_CLOS = 0.55
+PAUPIERES_FERMEES = 1 / PART_MI_CLOS
 TAILLE_CHIFFRES = 17       # 13 pt sous Windows, en points macOS
 
 
 def dessiner(cx: float, cy: float, echelle: float, valeur_gauche: float, valeur_droite: float,
              niveau_gauche: int, niveau_droite: int, paupieres: float, eclat: float,
              texte_gauche: str | None = None, texte_droite: str | None = None) -> None:
-    """Dessine le hibou. paupieres : 0 ouverts, 1 mi-clos (endormi) ; eclat : 0 à 1 (content)."""
+    """Dessine le hibou. paupieres : 0 ouverts, 1 mi-clos (endormi), PAUPIERES_FERMEES fermés
+    (clignement) ; eclat : 0 à 1 (content)."""
     couleur(_NUIT["nuit900"]).setFill()
     _silhouette(cx, cy, echelle).fill()
     y_yeux = cy + DECALAGE_YEUX * echelle
@@ -90,7 +94,7 @@ def _oeil(ox: float, oy: float, e: float, valeur: float, niveau: int, paupieres:
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(ox - rb, oy - rb, 2 * rb, 2 * rb)).addClip()
         couleur(_NUIT["nuit800"]).setFill()
-        NSBezierPath.fillRect_(NSMakeRect(ox - rb, oy - rb, 2 * rb, 2 * rb * 0.55 * paupieres))
+        NSBezierPath.fillRect_(NSMakeRect(ox - rb, oy - rb, 2 * rb, 2 * rb * PART_MI_CLOS * paupieres))
         NSGraphicsContext.restoreGraphicsState()
     if eclat > 0.01:
         couleur(OR, min(1.0, eclat)).setFill()

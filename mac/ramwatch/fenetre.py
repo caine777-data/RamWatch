@@ -279,6 +279,10 @@ class FenetrePrincipale:
         """Ouvre la fenêtre sur une page (menu de l'icône, boutons du panneau)."""
         if nom in self.pages:
             self.nom_page = nom
+        # À chaque arrivée sur l'Accueil, ses jauges se remplissent depuis zéro (0.8.0).
+        rejouer = getattr(self.page_courante, "rejouer", None)
+        if rejouer is not None:
+            rejouer()
         self.appliquer_theme()
         if not self.fenetre.isVisible():
             self.fenetre.center()

@@ -207,6 +207,7 @@ RamWatch/
 
 - 2026-11-22 : branche `de-cote`, Windows 0.11.0 et Mac 0.6.0 : « Mettre de côté / Reprendre » (cahier § 5.11, plan validé par Cédric). Piste « onglet du navigateur » abandonnée par Cédric (extension trop lourde) : ne pas la reproposer.
 - 2026-11-22 : branche `diagnostic` (partie de `de-cote`), Windows 0.12.0 et Mac 0.7.0 : « ce n'est pas la mémoire » (cahier § 5.12, plan validé par Cédric après une étude des concurrents). Windows : `Diagnostic.cs` (logique), `SondesSysteme.cs` (compteurs PDH lus en anglais par `PdhAddEnglishCounter`, vérifiés sur le PC de Cédric : disques, « % Performance Limit », mémoire de la RTX 5070 Ti appli par appli). Le compteur d'entrées-sorties par processus de PDH voit aussi les services système (svchost, Kaspersky) que `GetProcessIoCounters` refuse sans droits d'administrateur. Pas vérifié : un vrai disque saturé (le SSD n'a pas dépassé 72 % à l'essai), un vrai bridage, un vrai débordement de la carte.
+- 2026-11-22 : branche `animations`, Windows 0.13.0 et Mac 0.8.0 : clignement, remplissage des jauges, sursaut au rouge (cahier § 5.13). `AnimationHibou.cs` / `animation_hibou.py`, logique pure testée ; vérifié sur une capture Windows en plein clignement.
 
 ## Points ouverts
 - Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.

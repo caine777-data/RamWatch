@@ -192,6 +192,12 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 - **Affichage** : récits du Bilan (« De 14 h à 14 h 20, la mémoire allait bien : le disque était saturé, surtout par Kaspersky. ») ; Accueil, après 2 min (« Ce n'est pas la mémoire : disque saturé (svchost). »). Aucune notification.
 - **Carte graphique avant un jeu** (Windows) : au début d'une partie, ComfyUI et Ollama au repos qui tiennent au moins 500 Mo de la carte déchargent leurs modèles, sans attendre le délai d'inactivité, jamais pendant un calcul. Réglage « Libérer la carte graphique pour jouer », actif par défaut.
 
+### 5.13 Animations du hibou (Windows 0.13.0, Mac 0.8.0, validées par Cédric le 2026-11-22)
+- **Clignement** : toutes les 4 à 9 s au hasard, en 0,15 s, double une fois sur cinq. Jamais quand le hibou dort.
+- **Remplissage** : à chaque arrivée sur l'Accueil, les deux jauges repartent de zéro et rejoignent leur valeur en ralentissant (environ 0,6 s).
+- **Sursaut** : au passage au rouge, un tremblement amorti d'une demi-seconde, une seule fois par passage ; pas à l'ouverture en plein rouge.
+- **Accessibilité** : si le système demande de réduire les animations (« Effets d'animation » de Windows, « Réduire les animations » de macOS), aucune de ces animations et les jauges prennent directement leur valeur.
+
 ## 6. Réglages
 
 - Mode automatique : activé ou désactivé (désactivé à la première installation).

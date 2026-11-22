@@ -7,10 +7,12 @@ Sur Mac, l'œil gauche montre la mémoire libre annoncée par macOS, l'œil droi
 mémoire (la jauge du panneau). Pas de gain « temporaire » : il n'y a pas de dégonflage.
 """
 
+import random
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from . import charte, hibou, historique, horloge, journal
+from .animation_hibou import AnimationHibou, animations_reduites
 from . import format as fmt
 from .groupes import plus_grosses
 from .pages import COURANT, DETAIL, GRAND_CHIFFRE, MARGE, PETIT, Page
@@ -44,11 +46,15 @@ class PageAccueil(Page):
         self._relecture: datetime | None = None
         self._content_jusqua: datetime | None = None
         self._actions: list[str] = []
+        self._animation_hibou = AnimationHibou(random.Random())
+        self._reduire = False   # l'utilisateur a demandé à macOS de réduire les animations
 
     def actualiser(self) -> bool:
         e = self.d.etat
+        self._reduire = animations_reduites()
         if e is not None:
             self._cibles[0], self._cibles[1] = e.libre_pourcent, e.pourcent_pression
+            self._animation_hibou.suivre(e.niveau(self.d.reglages.seuils), self._reduire)
         self._cibles[2] = 0.0 if self.d.reglages.mode_auto else 1.0   # endormi, mode automatique coupé
         self._lire_gains()
         self._actions = journal.dernieres_lignes(NB_ACTIONS)
@@ -57,11 +63,21 @@ class PageAccueil(Page):
         return self.animer()
 
     def animer(self) -> bool:
+        if self._reduire:
+            # Animations réduites : chaque valeur prend aussitôt sa cible.
+            self._gauche, self._droite, self._paupieres, self._eclat = self._cibles
+            return False
+        mouvement = self._animation_hibou.avancer(self._cibles[2] >= 1, self._reduire)
         self._gauche, b1 = _rapprocher(self._gauche, self._cibles[0], 0.3)
         self._droite, b2 = _rapprocher(self._droite, self._cibles[1], 0.3)
         self._paupieres, b3 = _rapprocher(self._paupieres, self._cibles[2], 0.01)
         self._eclat, b4 = _rapprocher(self._eclat, self._cibles[3], 0.01)
-        return b1 or b2 or b3 or b4
+        return mouvement or b1 or b2 or b3 or b4
+
+    def rejouer(self) -> None:
+        """La fenêtre s'ouvre sur l'Accueil : les jauges repartent de zéro et se remplissent."""
+        if not self._reduire:
+            self._gauche = self._droite = 0.0
 
     def _lire_gains(self) -> None:
         """Gains durables du jour, relus toutes les 30 s ; un nouveau gain rend le hibou « content » 3 s."""
@@ -88,8 +104,10 @@ class PageAccueil(Page):
         self.carte(x, haut, largeur, HAUTEUR_HERO)
         seuils = self.d.reglages.seuils
         # Espace fine insécable avant « % » : le chiffre tient dans l'œil sans toucher l'anneau.
-        hibou.dessiner(x + 150, haut + HAUTEUR_HERO / 2, 1.0, self._gauche, self._droite,
-                       e.niveau_libre(seuils), e.niveau_pression(), self._paupieres, self._eclat,
+        # Clignement : les paupières se ferment entièrement, par-dessus le mi-clos du sommeil.
+        paupieres = max(self._paupieres, self._animation_hibou.clignement * hibou.PAUPIERES_FERMEES)
+        hibou.dessiner(x + 150 + self._animation_hibou.sursaut, haut + HAUTEUR_HERO / 2, 1.0, self._gauche, self._droite,
+                       e.niveau_libre(seuils), e.niveau_pression(), paupieres, self._eclat,
                        f"{round(self._gauche)} %", f"{round(self._droite)} %")
         self._etat(e, x + 300, haut + 36, largeur - 316)
 
