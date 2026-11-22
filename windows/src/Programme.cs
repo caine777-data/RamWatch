@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.10.0";
+        public const string VERSION = "0.11.0";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
@@ -55,9 +55,11 @@ namespace RamWatch
         private const int RELEVES_ESSAI_EPINGLAGE = 24; // Windows crée l'entrée de l'icône en quelques secondes ; on essaie 2 min
 
         private readonly Arbitre _arbitre;
+        private readonly MiseDeCote _deCote;
         private readonly ModeJeu _modeJeu;
         private readonly Panneau _panneau;
         private readonly ToolStripMenuItem _menuModeAuto;
+        private readonly ToolStripMenuItem _menuDeCote;
         private readonly ToolStripMenuItem _menuAvantDeJouer;
 
         private FenetreAPropos _fenetreAPropos;
@@ -84,7 +86,8 @@ namespace RamWatch
             Resume.MettreAJour(_reglages.Seuils, Horloge.Maintenant(), Resume.RamInstallee());
             Historique.Purger();
             _arbitre = new Arbitre(_reglages, Notifier);
-            _modeJeu = new ModeJeu(_reglages, Notifier);
+            _deCote = new MiseDeCote(_reglages);
+            _modeJeu = new ModeJeu(_deCote, Notifier);
             _panneau = new Panneau(Notifier, _reglages, BasculerModeAuto, OuvrirReglages);
             _panneau.OuvrirBilan = OuvrirBilan;
             _panneau.OuvrirJournal = delegate { OuvrirPrincipale("Journal"); };
@@ -98,7 +101,12 @@ namespace RamWatch
             _menuModeAuto = new ToolStripMenuItem("Mode automatique", null, delegate { BasculerModeAuto(); });
             _menuModeAuto.Checked = _reglages.ModeAuto;
             menu.Items.Add(_menuModeAuto);
-            _menuAvantDeJouer = new ToolStripMenuItem("Fermer avant de jouer");
+            // Titre et état recalculés à l'ouverture du menu : le compte des candidates demande une analyse des protections.
+            _menuDeCote = new ToolStripMenuItem("Mettre de côté", null, delegate { BasculerDeCote(); });
+            _menuDeCote.Enabled = false;
+            menu.Items.Add(_menuDeCote);
+            menu.Opening += delegate { MettreAJourMenuDeCote(); };
+            _menuAvantDeJouer = new ToolStripMenuItem("Applis à mettre de côté");
             _menuAvantDeJouer.DropDownItems.Add("…"); // sans élément, la flèche du sous-menu n'apparaît pas
             _menuAvantDeJouer.DropDownOpening += delegate { RemplirAvantDeJouer(); };
             menu.Items.Add(_menuAvantDeJouer);
@@ -181,12 +189,44 @@ namespace RamWatch
             if (ancienne != null) ancienne.Dispose();
         }
 
+        // « Mettre de côté (4 applis) », ou « Reprendre (4 applis) » tant que quelque chose est de côté.
+        // Sans candidate, la ligne reste grisée et sans compte.
+        private void MettreAJourMenuDeCote()
+        {
+            int deCote = _deCote.Applis.Count;
+            if (deCote > 0)
+            {
+                _menuDeCote.Text = "Reprendre (" + MiseDeCote.Compte(deCote) + ")";
+                _menuDeCote.Enabled = true;
+                return;
+            }
+            int candidates = _deCote.Candidates(_groupes).Count;
+            _menuDeCote.Text = candidates > 0 ? "Mettre de côté (" + MiseDeCote.Compte(candidates) + ")" : "Mettre de côté";
+            _menuDeCote.Enabled = candidates > 0;
+        }
+
+        // Un seul clic pour les deux sens : ce qui est de côté se reprend, sinon on met de côté.
+        // Relevé frais : le menu a pu rester ouvert plus de 30 s depuis le dernier.
+        private void BasculerDeCote()
+        {
+            _groupes = _suivi.Echantillonner();
+            if (_deCote.Applis.Count > 0)
+            {
+                List<string> reprises = _deCote.Reprendre(_groupes, "reprise");
+                if (reprises.Count > 0) Notifier("Repris : " + string.Join(", ", reprises) + ".");
+                return;
+            }
+            List<string> misesDeCote = _deCote.MettreDeCote(_groupes, MiseDeCote.A_LA_MAIN);
+            if (misesDeCote.Count > 0)
+                Notifier("Mis de côté : " + string.Join(", ", misesDeCote) + ". « Reprendre » les rouvrira.");
+        }
+
         // Sous-menu à cocher : les plus grosses applis ouvertes, plus celles déjà choisies
         // même si elles sont fermées en ce moment. Les lanceurs et les jeux n'y figurent pas.
         private void RemplirAvantDeJouer()
         {
             _menuAvantDeJouer.DropDownItems.Clear();
-            ToolStripMenuItem explication = new ToolStripMenuItem("Fermées au lancement d'un jeu, relancées après");
+            ToolStripMenuItem explication = new ToolStripMenuItem("Fermées d'un clic, ou pour jouer, puis rouvertes.");
             explication.Enabled = false;
             _menuAvantDeJouer.DropDownItems.Add(explication);
             _menuAvantDeJouer.DropDownItems.Add(new ToolStripSeparator());

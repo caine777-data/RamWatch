@@ -45,7 +45,7 @@ namespace RamWatch
         private const int NB_NOMS_MAX = 3;
 
         // Actions du journal Windows qui rendent de la mémoire (Journal.Ecrire dans Arbitre, Panneau, PageApplis, Pilotes).
-        private static readonly string[] ACTIONS_GAIN = { "Fermé", "Forcé", "Redémarré", "Libéré", "Dégonflé" };
+        private static readonly string[] ACTIONS_GAIN = { "Fermé", "Forcé", "Redémarré", "Libéré", "Dégonflé", "De côté", "Avant jeu" };
         // Une action précédée de l'une de ces lignes vient de RamWatch ; sinon, de l'utilisateur.
         private static readonly string[] DECISIONS_RAMWATCH = { "Fermeture", "Forcé", "Redémarrage", "Libéré", "Dégonflé", "Avant jeu" };
 
@@ -210,6 +210,8 @@ namespace RamWatch
                 case "Forcé": return "fermé de force";
                 case "Redémarré": return "redémarré";
                 case "Libéré": return "allégé";
+                case "De côté":
+                case "Avant jeu": return "mis de côté"; // pas de ligne « Fermé » ensuite : l'appli du journal est un compte (« 4 applis »)
                 default: return "dégonflé";
             }
         }
@@ -220,6 +222,8 @@ namespace RamWatch
         private static bool DecideParRamwatch(LigneJournal li, List<LigneJournal> pendant)
         {
             if (li.Detail.Contains("à la main")) return false;
+            // « Mettre de côté » cliqué dans le menu : c'est l'utilisateur, même si le détail ne le dit pas.
+            if (li.Action == "De côté") return false;
             if (Array.IndexOf(DECISIONS_RAMWATCH, li.Action) >= 0) return true;
             return pendant.Any(a => !object.ReferenceEquals(a, li) && a.Appli == li.Appli
                 && Array.IndexOf(DECISIONS_RAMWATCH, a.Action) >= 0 && !a.Detail.Contains("à la main") && a.Quand <= li.Quand);

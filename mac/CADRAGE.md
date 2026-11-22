@@ -110,3 +110,11 @@ Piste choisie par Cédric pour se démarquer : RamWatch raconte ce qui s'est pas
 
 - **Bilan, « Ce qui s'est passé »** : trois derniers ralentissements des 24 h, le plus récent d'abord. Sur Mac, le niveau d'une mesure passée se lit sur la part libre (le niveau de pression de macOS n'est pas gardé dans l'historique). La courbe passe à 300 points et la page défile.
 - **Conseils, « Assez de mémoire ? »** : `resume.csv` tenu au démarrage (avant la purge de l'historique) et à minuit. « Au prochain Mac, visez 32 Go » : la mémoire d'un Mac ne s'ajoute pas. Compte dans la pastille du menu seulement s'il recommande plus de mémoire.
+
+## 12. Réalisation de la 0.6 (2026-11-22)
+
+« Mettre de côté » et « Reprendre » (cahier § 5.11), même travail sous Windows (0.11.0), branche `de-cote`.
+
+- `decote.py` (MiseDeCote) porte la fermeture et la relance ; `modejeu.py` ne fait plus que détecter le début et la fin d'une partie.
+- Le compte du menu lit le contexte (son, premier plan, applis qui savent quitter) à l'ouverture du menu seulement.
+- Fenêtres et documents : rouverts par la Reprise de macOS, sauf si le réglage « Fermer les fenêtres à la fermeture d'une app » est coché. Valeur à vérifier sur le Mac de Cédric.

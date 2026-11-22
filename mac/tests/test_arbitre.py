@@ -12,6 +12,7 @@ from ramwatch import journal
 from ramwatch.anticipation import Anticipation
 from ramwatch.detecteurs import DetecteurEmballes, DetecteurFuites
 from ramwatch.efficacite import ModeEfficacite
+from ramwatch.decote import MiseDeCote
 from ramwatch.modejeu import ModeJeu
 from ramwatch.niveaux import PRESSION_CRITIQUE, PRESSION_ELEVEE, PRESSION_NORMALE, EtatMemoire
 from ramwatch.pilotes import GestionPilotes
@@ -328,7 +329,8 @@ def test_le_mode_jeu_ferme_avant_de_jouer_puis_relance(temps):
     r.basculer_avant_de_jouer("Steam")
     s = FauxSysteme()
     infos = []
-    mj = ModeJeu(r, s.fermer, lambda chemin: s.relances.append(chemin) or True, lambda: s.contexte, infos.append)
+    de_cote = MiseDeCote(r, s.fermer, lambda chemin: s.relances.append(chemin) or True, lambda: s.contexte)
+    mj = ModeJeu(de_cote, infos.append)
     chrome, _ = appli("Chrome", 3)
     steam, _ = appli("Steam", 1)
     monter([(chrome, True), (steam, True)], s)
@@ -339,3 +341,67 @@ def test_le_mode_jeu_ferme_avant_de_jouer_puis_relance(temps):
     assert s.fermes == ["Chrome"], "jamais le lanceur"
     mj.suivre([steam])
     assert s.relances == ["/Applications/Chrome.app"] and infos == ["Partie terminée. Relancé : Chrome."]
+
+
+# --- Mettre de côté et Reprendre (cahier § 5.11) ------------------------------------------------
+
+
+def _de_cote(r, s):
+    return MiseDeCote(r, s.fermer, lambda chemin: s.relances.append(chemin) or True, lambda: s.contexte)
+
+
+def test_mettre_de_cote_puis_reprendre_survit_a_un_redemarrage_de_ramwatch(temps):
+    r = Reglages()
+    r.basculer_avant_de_jouer("Teams")
+    r.basculer_avant_de_jouer("Musique")
+    s = FauxSysteme()
+    teams, _ = appli("Teams", 2)
+    musique, _ = appli("Musique", 1)
+    groupes = monter([(teams, True), (musique, True)], s)
+    s.contexte.pids_sonores.add(musique.pids[0])
+    dc = _de_cote(r, s)
+    assert [g.nom for g in dc.candidates(groupes)] == ["Teams"], "le compte du menu exclut les protégées"
+    assert dc.mettre_de_cote(groupes, "main") == ["Teams"], "jamais une appli qui joue du son"
+    assert "De côté" in journal.dernieres_lignes(1)[0]
+    # RamWatch quitté puis relancé : la liste est relue dans de-cote.json.
+    relu = _de_cote(r, s)
+    assert [a.Nom for a in relu.applis] == ["Teams"]
+    assert relu.reprendre([musique], "reprise") == ["Teams"] and s.relances == ["/Applications/Teams.app"]
+    assert _de_cote(r, s).applis == [], "la reprise vide le fichier"
+
+
+def test_reprendre_ne_double_pas_une_appli_deja_rouverte(temps):
+    r = Reglages()
+    r.basculer_avant_de_jouer("Teams")
+    s = FauxSysteme()
+    teams, _ = appli("Teams", 2)
+    dc = _de_cote(r, s)
+    dc.mettre_de_cote(monter([(teams, True)], s), "main")
+    assert dc.reprendre([teams], "reprise") == [] and s.relances == []
+
+
+def test_une_mise_de_cote_a_la_main_n_est_pas_reprise_a_la_fin_de_la_partie(temps):
+    r = Reglages()
+    r.basculer_avant_de_jouer("Teams")
+    r.basculer_avant_de_jouer("Chrome")
+    s = FauxSysteme()
+    teams, _ = appli("Teams", 2)
+    chrome, _ = appli("Chrome", 3)
+    dc = _de_cote(r, s)
+    infos = []
+    mj = ModeJeu(dc, infos.append)
+    dc.mettre_de_cote(monter([(teams, True)], s), "main")
+    jeu = groupe("Hades")
+    jeu.chemin = "/x/steamapps/common/Hades/Hades.app/Contents/MacOS/Hades"
+    mj.suivre(monter([(chrome, True)], s))
+    mj.suivre([chrome, jeu])
+    mj.suivre([])
+    assert s.relances == [] and infos == [], "l'utilisateur garde la main sur la reprise"
+    assert sorted(a.Nom for a in dc.applis) == ["Chrome", "Teams"]
+
+
+def test_un_fichier_de_cote_abime_est_oublie_et_signale(temps):
+    from ramwatch import chemins
+    chemins.fichier("de-cote.json").write_text("{pas du json", encoding="utf-8")
+    dc = _de_cote(Reglages(), FauxSysteme())
+    assert dc.applis == [] and "illisible" in journal.dernieres_lignes(1)[0]

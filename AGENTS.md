@@ -205,6 +205,8 @@ RamWatch/
   - Pistes 2 et 3 : conception à faire valider par Cédric avant d'écrire du code.
   - Mesures du soir pour les pistes suivantes : ComfyUI (python) occupe 25 Go au repos, file vide, lancé avec `--disable-dynamic-vram` ; son API locale a une route `POST /free`. Le fichier d'échange est géré par Windows : la limite de commit est passée de 52,5 à 75,3 Go dans la journée. Standby 1,1 Go seulement : vider la liste d'attente ne servirait à rien. Applis au démarrage : environ 1,2 Go en tout (Razer, Microsoft Lists, OneDrive).
 
+- 2026-11-22 : branche `de-cote`, Windows 0.11.0 et Mac 0.6.0 : « Mettre de côté / Reprendre » (cahier § 5.11, plan validé par Cédric). Piste « onglet du navigateur » abandonnée par Cédric (extension trop lourde) : ne pas la reproposer.
+
 ## Points ouverts
 - Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.
 - Au démarrage de RamWatch, toutes les applis comptent comme actives : aucune action automatique pendant les 15 premières minutes.
@@ -216,6 +218,7 @@ RamWatch/
 
 ## Prochaine étape
 Deux chantiers ouverts, dont Cédric choisit l'ordre :
-- Récits (branche `recits`) : essai de Cédric sur les deux systèmes, puis fusion dans `main` et tags (`v0.10.0`, `mac-v0.5.0`) sur son feu vert.
+- Récits : fusionnés dans `main` (a96ec66). Reste : essai de Cédric, puis tags `v0.10.0` et `mac-v0.5.0` sur son feu vert.
+- Mettre de côté (branche `de-cote`) : essai de Cédric, puis fusion et tags `v0.11.0`, `mac-v0.6.0` sur son feu vert.
 - Étape 5 : la version Mac, mise à niveau de Windows demandée par Cédric le 2026-11-20 (voie A : 0.3 puis 0.4). 0.3 et 0.4 faites sur `mac-0.3`. Suite : essai de Cédric sur son Mac (le .dmg du dernier run de `mac-0.3`), validation des écarts propres au Mac (`mac/CADRAGE.md` § 10), puis tag `mac-v0.4.0` et fusion dans `main` sur son feu vert.
 - Étape 7 : gratuit + Pro (cahier § 11, décidé le 2026-11-07). D'abord la licence dans l'appli (Gratuit, Essai de 14 jours, Pro, clé Lemon Squeezy), puis l'empaquetage MSIX pour le Microsoft Store. Prix exact à fixer par Cédric (proposé : 5 à 7 €, achat unique). Aucune vente avant la micro-entreprise et l'accord de la DRH.

@@ -178,3 +178,12 @@ def test_mettre_a_jour_resume_les_jours_finis_une_seule_fois(temps):
     jours = resume.lire()
     assert [j.jour.day for j in jours] == [13, 14, 15]
     assert all(j.minutes == 90 and j.besoin_octets == RAM // 2 for j in jours)
+
+
+def test_recit_mise_de_cote_a_la_main_et_avant_jeu():
+    pts = journee({20: 12, 21: 12})
+    a_la_main = [ligne(20, "De côté", "2 applis", "3,0 Go, fermeture demandée : Teams et Mail")]
+    assert raconter(pts, a_la_main).endswith("Vous avez mis de côté 2 applis.")
+    # Même compte « 2 applis » pour le mode jeu : il ne doit pas faire passer le clic pour une décision de RamWatch.
+    les_deux = [ligne(20, "Avant jeu", "2 applis", "2,0 Go"), *a_la_main]
+    assert raconter(pts, les_deux).endswith("RamWatch a mis de côté 2 applis et vous avez mis de côté 2 applis.")

@@ -140,7 +140,7 @@ Bonus de catégorie : ×3 pour un lanceur ou un assistant connu, ×1 pour une ap
 - Il ferme d'avance les applis de la liste « avant de jouer ». L'utilisateur la coche dans le clic droit sur l'icône, menu « Fermer avant de jouer ». La liste vaut consentement : le mode jeu marche même si le mode automatique est coupé.
 - Il ne ferme jamais un lanceur ni une appli protégée (son, document non enregistré), et ne force jamais.
 - À la sortie du jeu, il relance les applis qu'il a fermées, sauf celles déjà rouvertes.
-- Limite : si RamWatch est quitté pendant la partie, il ne relance rien.
+- Depuis Windows 0.11.0 et Mac 0.6.0, fermer et rouvrir passent par « Mettre de côté » (§ 5.11) : la liste à rouvrir survit à RamWatch quitté pendant la partie.
 
 ### 5.6 Fonctions complémentaires
 - **Anticipation** : si le commit monte de plus de 10 points en 30 s, RamWatch passe au cran suivant sans attendre le seuil.
@@ -174,6 +174,15 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 - **Mesure** : le processeur de chaque appli est compté par processus entre deux relevés (en cœurs occupés), et le total par `GetSystemTimes` à chaque relevé. La moyenne de chaque minute entre dans l'historique et sur la courbe du Bilan (trait pointillé).
 - **Processus emballés** : une appli qui occupe au moins 0,9 cœur, sans interruption, pendant 10 min, sans être au premier plan, reçoit un avis « fait tourner le processeur » (Redémarrer ou Ignorer 24 h). Jamais un jeu, Windows, une appli pilotée, une grosse tâche connue ni une appli de la liste « jamais ». Surveillé même mode automatique coupé : on ne fait que proposer.
 - **Mode efficacité** : en mode automatique, pendant les profils Jeu et Création, les applis inactives depuis 5 min, d'au moins 50 Mo, passent en mode efficacité de Windows (EcoQoS) et, si elles étaient en priorité normale, un cran en dessous. Jamais ce qui est protégé (§ 5.2), ni l'appli au premier plan, ni un lanceur, un jeu ou Windows. Une appli qui se réveille ou passe au premier plan reprend aussitôt sa vitesse ; tout est rendu à la fin du profil, quand le mode automatique est coupé ou quand RamWatch s'arrête. `efficacite.txt` (identifiant, date de création, priorité touchée) rétablit au démarrage ce qu'un RamWatch arrêté de force aurait laissé. Interrupteur « Mode efficacité » sur la page Processeur, actif par défaut.
+
+### 5.11 Mettre de côté et Reprendre (Windows 0.11.0, Mac 0.6.0, validé par Cédric le 2026-11-22)
+- **Liste** : celle du mode jeu, renommée « Applis à mettre de côté » (clé `AvantDeJouer` inchangée). Une seule liste, déjà consentie, sert au bouton et au mode jeu.
+- **Menu de l'icône** : « Mettre de côté (4 applis) » ferme poliment les applis ouvertes de la liste. Tant que quelque chose est de côté, la ligne devient « Reprendre (4 applis) ». Pas de bouton dans le panneau.
+- **Protections** : jamais une appli protégée (son, document non enregistré, premier plan), jamais un lanceur, jamais de force.
+- **Mémoire** : `de-cote.json` (origine, puis nom, libellé, chemin, taille et arguments de chaque appli). On peut reprendre après avoir quitté RamWatch ou redémarré.
+- **Partie** : le mode jeu met de côté au début et reprend à la fin. Si l'utilisateur avait mis de côté à la main, rien ne revient tant qu'il n'a pas cliqué sur « Reprendre ».
+- **Documents** : sur Mac, la Reprise de macOS rouvre fenêtres et documents des applis qui la prévoient. Sous Windows, RamWatch relance avec la ligne de commande d'origine seulement si elle désigne un unique fichier existant (document ouvert par double-clic) ; jamais les options internes d'une appli.
+- **Journal et récits** : « De côté » ou « Avant jeu » (une ligne par passe), « Relancé » par appli. Les récits du Bilan disent « vous avez mis de côté 4 applis ».
 
 ## 6. Réglages
 

@@ -30,6 +30,7 @@ from .fenetre import FenetrePrincipale
 from .groupes import Groupe, SuiviActivite, plus_grosses
 from .icone import anneau_barre
 from .menus import Menu
+from .decote import A_LA_MAIN, MiseDeCote
 from .modejeu import ModeJeu
 from .page_accueil import PageAccueil
 from .page_applis import PageApplis
@@ -73,8 +74,8 @@ class Controleur(NSObject):
         self.menu = None
         self.avis = Avis(self.reglages)
         self.arbitre = creer_arbitre(self.reglages, self.avis, lambda: self.premier_plan)
-        self.mode_jeu = ModeJeu(self.reglages, actions.fermer, actions.relancer, sondes.lire_contexte,
-                                self.avis.information)
+        self.de_cote = MiseDeCote(self.reglages, actions.fermer, actions.relancer, sondes.lire_contexte)
+        self.mode_jeu = ModeJeu(self.de_cote, self.avis.information)
         self.panneau = ControleurPanneau(self.reglages, lambda: self.montrer_page("Journal"),
                                          self.arbitre.apres_fermeture_manuelle, self.basculer_mode_auto)
         self.donnees = Donnees(
@@ -212,7 +213,7 @@ class Controleur(NSObject):
             ralenties = self.arbitre.libelles_en_efficacite
             if ralenties:
                 menu.element("En arrière-plan : " + fmt.enumeration(ralenties, 3))
-        self.ajouter_avant_de_jouer(menu)
+        self.ajouter_de_cote(menu)
         self.ajouter_listes(menu)
         menu.element("Bilan de la journée", lambda: self.montrer_page("Bilan"))
         menu.element("Réglages", lambda: self.montrer_page("Réglages"))
@@ -237,14 +238,36 @@ class Controleur(NSObject):
         sous.element("Fermer sans demander", lambda: r.ajouter_sacrifiable(g.nom), coche=r.est_sacrifiable(g.nom))
 
     @objc.python_method
-    def ajouter_avant_de_jouer(self, menu: Menu) -> None:
-        """Applis fermées au lancement d'un jeu et relancées après (cahier § 5.5). Cocher vaut consentement."""
+    def ajouter_de_cote(self, menu: Menu) -> None:
+        """« Mettre de côté » ou « Reprendre » (cahier § 5.11), puis la liste des applis concernées.
+
+        La liste sert aussi au mode jeu (§ 5.5). Cocher vaut consentement.
+        """
+        de_cote = self.de_cote.applis
+        if de_cote:
+            menu.element(f"Reprendre ({_compte(len(de_cote))})", self.reprendre)
+        else:
+            nombre = len(self.de_cote.candidates(self.groupes))
+            menu.element(f"Mettre de côté ({_compte(nombre)})" if nombre else "Mettre de côté",
+                         self.mettre_de_cote, actif=nombre > 0)
         r = self.reglages
-        sous = menu.sous_menu("Fermer avant de jouer")
+        sous = menu.sous_menu("Applis à mettre de côté")
         noms = {g.nom.casefold(): g.nom for g in plus_grosses(self.groupes, 8)}
         noms.update({n.casefold(): n for n in r.avant_de_jouer})
         for nom in sorted(noms.values(), key=str.casefold):
             sous.element(nom, lambda n=nom: r.basculer_avant_de_jouer(n), coche=r.est_avant_de_jouer(nom))
+
+    @objc.python_method
+    def mettre_de_cote(self) -> None:
+        fermees = self.de_cote.mettre_de_cote(self.groupes, A_LA_MAIN)
+        if fermees:
+            self.avis.information("Mis de côté : " + ", ".join(fermees) + ". « Reprendre » les rouvrira.")
+
+    @objc.python_method
+    def reprendre(self) -> None:
+        relancees = self.de_cote.reprendre(self.groupes, "reprise")
+        if relancees:
+            self.avis.information("Repris : " + ", ".join(relancees) + ".")
 
     @objc.python_method
     def ajouter_listes(self, menu: Menu) -> None:
@@ -266,6 +289,10 @@ class Controleur(NSObject):
         elif executable is not None:
             demarrage.activer(executable)
             journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion activée")
+
+
+def _compte(n: int) -> str:
+    return f"{n} applis" if n > 1 else f"{n} appli"
 
 
 # --- Assemblage du mode automatique -----------------------------------------------

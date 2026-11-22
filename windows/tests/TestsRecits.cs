@@ -198,6 +198,18 @@ namespace RamWatch.Tests
             Verifier.Vrai(FabriqueRecits.Raconter(pts, lignes).EndsWith("RamWatch a fermé Teams puis redémarré Chrome."), "enchaînement");
         }
 
+        public static void La_mise_de_cote_a_la_main_et_avant_jeu_se_racontent()
+        {
+            List<PointHistorique> pts = FabriqueRecits.Journee(FabriqueRecits.Alerte(20, 88, 21, 88));
+            List<LigneJournal> aLaMain = new List<LigneJournal>
+                { FabriqueRecits.Ligne(20, "De côté", "2 applis", "3,0 Go, fermeture demandée : Teams et Mail") };
+            Verifier.Vrai(FabriqueRecits.Raconter(pts, aLaMain).EndsWith("Vous avez mis de côté 2 applis."), "à la main");
+            // Même compte « 2 applis » pour le mode jeu : il ne doit pas faire passer le clic pour une décision de RamWatch.
+            List<LigneJournal> lesDeux = new List<LigneJournal> { FabriqueRecits.Ligne(20, "Avant jeu", "2 applis", "2,0 Go") };
+            lesDeux.AddRange(aLaMain);
+            Verifier.Vrai(FabriqueRecits.Raconter(pts, lesDeux).EndsWith("RamWatch a mis de côté 2 applis et vous avez mis de côté 2 applis."), "les deux");
+        }
+
         public static void Refus_puis_mode_auto_coupe_puis_partie_puis_rien()
         {
             List<PointHistorique> pts = FabriqueRecits.Journee(FabriqueRecits.Alerte(20, 88, 21, 88));

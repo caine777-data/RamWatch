@@ -228,7 +228,8 @@ class PageReglages(Page):
                                r.retirer_des_listes, r.ajouter_jamais, dessiner)
         pos = self._bloc_liste(x, pos, largeur, "Fermer sans demander", "Avec un préavis que vous pouvez annuler.",
                                r.sacrifiables, r.retirer_des_listes, r.ajouter_sacrifiable, dessiner)
-        pos = self._bloc_liste(x, pos, largeur, "Fermer avant de jouer", "Relancées à la fin de la partie.",
+        pos = self._bloc_liste(x, pos, largeur, "Applis à mettre de côté",
+                               "Fermées d'un clic, ou pour jouer, puis rouvertes.",
                                r.avant_de_jouer, r.basculer_avant_de_jouer, r.basculer_avant_de_jouer, dessiner)
         return pos + 4
 

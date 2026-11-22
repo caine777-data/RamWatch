@@ -214,7 +214,7 @@ namespace RamWatch
             float yBloc = y + S(48);
             yBloc = BlocListe(g, x, yBloc, largeur, "Jamais fermer", "Protégées, même quand la mémoire sature.", _reglages.Jamais, false, dessiner);
             yBloc = BlocListe(g, x, yBloc, largeur, "Fermer sans demander", "Avec un préavis de 10 s, que vous pouvez annuler.", _reglages.Sacrifiables, false, dessiner);
-            yBloc = BlocListe(g, x, yBloc, largeur, "Fermer avant de jouer", "Relancées à la fin de la partie.", _reglages.AvantDeJouer, true, dessiner);
+            yBloc = BlocListe(g, x, yBloc, largeur, "Applis à mettre de côté", "Fermées d'un clic, ou pour jouer, puis rouvertes.", _reglages.AvantDeJouer, true, dessiner);
             return yBloc + S(4);
         }
 

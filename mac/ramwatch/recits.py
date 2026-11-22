@@ -28,7 +28,10 @@ CROISSANCE_MIN = 500 * 1024 * 1024        # en dessous, « est passé de 2,0 à 
 NB_NOMS_MAX = 3
 
 # Actions du journal qui rendent de la mémoire, et ce qu'elles deviennent dans le récit.
-VERBES_GAIN = {"Fermé": "fermé", "Forcé": "fermé de force", "Redémarré": "redémarré", "Libéré": "allégé"}
+# « De côté » et « Avant jeu » ne rendent pas de ligne G (pas de vérification après coup) :
+# leur appli est un compte (« 4 applis »), et le récit dit seulement qu'elles ont été mises de côté.
+VERBES_GAIN = {"Fermé": "fermé", "Forcé": "fermé de force", "Redémarré": "redémarré", "Libéré": "allégé",
+               "De côté": "mis de côté", "Avant jeu": "mis de côté"}
 # Une fermeture précédée de l'une de ces lignes vient de RamWatch ; sinon, de l'utilisateur.
 DECISIONS_RAMWATCH = ("Fermeture", "Forcé", "Redémarrage", "Libéré", "Avant jeu")
 
@@ -176,7 +179,8 @@ def _phrase_actions(e: Episode, lignes: list[LigneJournal], gains: list[GainHist
 
 def _decide_par_ramwatch(li: LigneJournal, pendant: list[LigneJournal]) -> bool:
     """Une fermeture vient de RamWatch si elle porte sa marque, ou si RamWatch l'a annoncée juste avant."""
-    if "à la main" in li.detail:  # « fermeture forcée à la main » depuis le panneau
+    # « fermeture forcée à la main » depuis le panneau, ou « Mettre de côté » cliqué dans le menu.
+    if "à la main" in li.detail or li.action == "De côté":
         return False
     if li.action in DECISIONS_RAMWATCH:
         return True
