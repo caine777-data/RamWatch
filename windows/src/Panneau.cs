@@ -196,9 +196,7 @@ namespace RamWatch
 
             _yPied = y + S(10);
             float yRangee = _yPied + S(12);
-            // L'interrupteur et son libellé forment une seule zone cliquable, dessinée dans OnPaint.
-            Boutons.Add(new Bouton { Zone = new RectangleF(S(MARGE), yRangee, S(190), S(30)), Clic = delegate { _basculerModeAuto(); Invalidate(); },
-                Infobulle = "Laisser RamWatch agir seul quand la mémoire sature" });
+            int premierBouton = Boutons.Count;
             AjouterBoutonIcone(Glyphes.Reglages, "Réglages", droite - S(30), yRangee, delegate { Hide(); _ouvrirReglages(); });
             AjouterBoutonIcone(_vueJournal ? Glyphes.Retour : Glyphes.Journal, _vueJournal ? "Revenir aux applis" : "Dernières actions",
                 droite - S(66), yRangee, BasculerJournal);
@@ -206,6 +204,14 @@ namespace RamWatch
                 AjouterBoutonIcone(Glyphes.Bilan, "Bilan de la journée", droite - S(102), yRangee, delegate { Hide(); OuvrirBilan(); });
             if (OuvrirPrincipale != null)
                 AjouterBoutonIcone(Glyphes.Principale, "Ouvrir RamWatch", droite - S(138), yRangee, delegate { Hide(); OuvrirPrincipale(); });
+
+            // L'interrupteur et son libellé forment une seule zone cliquable, dessinée dans OnPaint.
+            // Elle s'arrête avant le bouton le plus à gauche : avec ses 190 points d'origine, elle
+            // recouvrait « Ouvrir RamWatch », et un clic sur ce bouton basculait le mode automatique.
+            float gaucheBoutons = Boutons.Skip(premierBouton).Min(b => b.Zone.Left);
+            Boutons.Add(new Bouton { Zone = new RectangleF(S(MARGE), yRangee, Math.Min(S(190), gaucheBoutons - S(MARGE) - S(8)), S(30)),
+                Clic = delegate { _basculerModeAuto(); Invalidate(); },
+                Infobulle = "Laisser RamWatch agir seul quand la mémoire sature" });
 
             PlacerEnBasADroite(LARGEUR, yRangee + S(30) + S(14));
         }
