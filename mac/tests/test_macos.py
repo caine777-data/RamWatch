@@ -53,6 +53,20 @@ def test_le_processus_des_tests_est_lu_avec_son_empreinte():
     assert moi.temps_cpu_s > 0
     assert SuiviActivite().relever(lecteur.lire(), None), "au moins une appli regroupée"
 
+
+@macos
+def test_les_sondes_du_diagnostic_rendent_des_valeurs_plausibles():
+    import time
+
+    from ramwatch.sondes_systeme import SondesSysteme
+    sonde = SondesSysteme()
+    sonde.relever(0, [])     # amorce : le disque se mesure entre deux relevés
+    time.sleep(1)
+    mesure = sonde.relever(0, [])
+    assert mesure.disque == -1 or 0 <= mesure.disque <= 100
+    assert mesure.limite in (40, 70, 100)
+    assert mesure.carte == -1, "pas de carte graphique séparée sur Mac"
+
 # --- Rendu de l'interface ------------------------------------------------------------
 
 

@@ -206,21 +206,19 @@ RamWatch/
   - Mesures du soir pour les pistes suivantes : ComfyUI (python) occupe 25 Go au repos, file vide, lancé avec `--disable-dynamic-vram` ; son API locale a une route `POST /free`. Le fichier d'échange est géré par Windows : la limite de commit est passée de 52,5 à 75,3 Go dans la journée. Standby 1,1 Go seulement : vider la liste d'attente ne servirait à rien. Applis au démarrage : environ 1,2 Go en tout (Razer, Microsoft Lists, OneDrive).
 
 - 2026-11-22 : branche `de-cote`, Windows 0.11.0 et Mac 0.6.0 : « Mettre de côté / Reprendre » (cahier § 5.11, plan validé par Cédric). Piste « onglet du navigateur » abandonnée par Cédric (extension trop lourde) : ne pas la reproposer.
+- 2026-11-22 : branche `diagnostic` (partie de `de-cote`), Windows 0.12.0 et Mac 0.7.0 : « ce n'est pas la mémoire » (cahier § 5.12, plan validé par Cédric après une étude des concurrents). Windows : `Diagnostic.cs` (logique), `SondesSysteme.cs` (compteurs PDH lus en anglais par `PdhAddEnglishCounter`, vérifiés sur le PC de Cédric : disques, « % Performance Limit », mémoire de la RTX 5070 Ti appli par appli). Le compteur d'entrées-sorties par processus de PDH voit aussi les services système (svchost, Kaspersky) que `GetProcessIoCounters` refuse sans droits d'administrateur. Pas vérifié : un vrai disque saturé (le SSD n'a pas dépassé 72 % à l'essai), un vrai bridage, un vrai débordement de la carte.
 
 ## Points ouverts
 - Le mode automatique n'a jamais tourné sur une vraie saturation : à observer pendant une session de jeu ou de ComfyUI.
 - Au démarrage de RamWatch, toutes les applis comptent comme actives : aucune action automatique pendant les 15 premières minutes.
-- La charge de la carte graphique n'est pas lue (compteurs aux noms traduits) : un jeu installé hors des dossiers connus n'est reconnu qu'au premier plan.
-- Les listes « jamais » et « sacrifiable » ne se modifient qu'à travers les avis : une fenêtre de réglages viendra à l'étape 4.
-- Windows 11 range les nouvelles icônes dans le menu « ^ ». L'installeur (étape 4) devra proposer de l'épingler (`HKCU\Control Panel\NotifyIconSettings\<id>\IsPromoted = 1`).
+- La charge de la carte graphique n'est pas lue pour reconnaître un jeu : un jeu installé hors des dossiers connus n'est reconnu qu'au premier plan. Depuis la 0.12.0, les compteurs anglais (`SondesSysteme.cs`) le permettraient.
 - Les applis à onglets (Bloc-notes de Windows 11) : Fermer ferme l'onglet ou la fenêtre active, pas toute l'appli.
-- « À propos » provisoire (MessageBox) : à refaire sur le modèle de PodAdmin à l'étape 4.
 
 ## Prochaine étape
 Bilan du 2026-11-22. Ordre conseillé à Cédric : A, puis C, puis B (choix à confirmer par lui).
 - **Essais de Cédric** : Windows 0.11.0 et Mac 0.6.0 (récits + « Mettre de côté »). Builds : `Downloads\RamWatch-decote\windows\build\RamWatch.exe`, .dmg dans les artefacts du dernier run Mac de `de-cote`.
 - **Publication, sur son feu vert seulement** : fusion de `de-cote` dans `main`, tags `v0.10.0` et `mac-v0.5.0` (récits, déjà dans `main`), puis `v0.11.0` et `mac-v0.6.0`. Sauter directement aux 0.11.0 / 0.6.0 est possible si Cédric le préfère. Mac 0.3 et 0.4 sont déjà dans `main` ; le tag `mac-v0.4.0` n'a plus d'objet.
 - **A. Consolider** : observer le mode automatique sur une vraie saturation (une partie, une session ComfyUI), corriger ce qui en sort. Sur Mac, vérifier le réglage « Fermer les fenêtres à la fermeture d'une app » pour la reprise des documents.
-- **C. Installeur et finitions** : épinglage de l'icône sous Windows 11 (`HKCU\Control Panel\NotifyIconSettings\<id>\IsPromoted = 1`), signature et notarisation du .dmg.
+- **C. Finitions** : signature et notarisation du .dmg. (L'épinglage de l'icône Windows et le vrai « À propos » existent déjà : `Demarrage.cs`, `FenetreAPropos.cs`.)
 - **B. Étape 7, gratuit + Pro** (cahier § 11) : licence dans l'appli (Gratuit, Essai 14 jours, Pro, clé Lemon Squeezy), puis MSIX pour le Microsoft Store. Prix à fixer (proposé 5 à 7 €, achat unique). Aucune vente avant la micro-entreprise et l'accord de la DRH.
-- **Avant tout cela** : Cédric a demandé une nouvelle recherche du « petit plus » qui démarque RamWatch des utilitaires concurrents (étude du web le 2026-11-22). Pistes déjà faites : pilotes d'applis, bilan honnête, anticipation, processeur, récits, avis mémoire, mettre de côté. Piste abandonnée : l'onglet du navigateur.
+- **« Ce n'est pas la mémoire »** (branche `diagnostic`) : essai de Cédric, en particulier pendant une partie et une génération ComfyUI, ajustement des seuils, puis fusion et tags `v0.12.0`, `mac-v0.7.0` sur son feu vert. Étude des concurrents (2026-11-22) : les nettoyeurs vident la RAM à l'aveugle, les tableaux de bord n'expliquent rien, personne ne dit « ce n'est pas la mémoire » ni ne suit la carte graphique appli par appli.

@@ -184,6 +184,14 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 - **Documents** : sur Mac, la Reprise de macOS rouvre fenêtres et documents des applis qui la prévoient. Sous Windows, RamWatch relance avec la ligne de commande d'origine seulement si elle désigne un unique fichier existant (document ouvert par double-clic) ; jamais les options internes d'une appli.
 - **Journal et récits** : « De côté » ou « Avant jeu » (une ligne par passe), « Relancé » par appli. Les récits du Bilan disent « vous avez mis de côté 4 applis ».
 
+### 5.12 « Ce n'est pas la mémoire » (Windows 0.12.0, Mac 0.7.0, validé par Cédric le 2026-11-22)
+- **Causes** : disque occupé à plus de 90 %, processeur bridé sous 80 % de sa vitesse permise ou saturé à plus de 90 %, carte graphique pleine à plus de 95 % et débordant de plus de 1 Go sur la mémoire ordinaire (Windows seulement : le Mac a une mémoire unifiée). Ordre de priorité : carte, disque, bridage, processeur.
+- **Garde-fou** : mémoire en alerte, un disque saturé en est la conséquence (pagination). La cause n'est annoncée et racontée que mémoire au vert ; elle est notée dans l'historique dans tous les cas.
+- **Mesure** : Windows, compteurs PDH nommés en anglais (disques, « % Performance Limit », mémoire de la carte par appli) ; bridage dit « chaleur » sur secteur, « économie d'énergie » sur batterie. Mac, temps d'occupation des disques (psutil) et état thermique de macOS (toujours « chaleur »). L'appli en cause : la plus active sur le disque, la plus gourmande en processeur ou en mémoire de carte.
+- **Historique** : cinq colonnes en fin de ligne M (disque, vitesse permise, carte, cause, appli). Une minute retient la cause d'au moins la moitié de ses relevés.
+- **Affichage** : récits du Bilan (« De 14 h à 14 h 20, la mémoire allait bien : le disque était saturé, surtout par Kaspersky. ») ; Accueil, après 2 min (« Ce n'est pas la mémoire : disque saturé (svchost). »). Aucune notification.
+- **Carte graphique avant un jeu** (Windows) : au début d'une partie, ComfyUI et Ollama au repos qui tiennent au moins 500 Mo de la carte déchargent leurs modèles, sans attendre le délai d'inactivité, jamais pendant un calcul. Réglage « Libérer la carte graphique pour jouer », actif par défaut.
+
 ## 6. Réglages
 
 - Mode automatique : activé ou désactivé (désactivé à la première installation).

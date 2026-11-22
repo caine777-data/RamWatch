@@ -6,14 +6,20 @@ séparées de moins de 10 minutes n'en font qu'un. Chacun se raconte en quelques
 de l'historique (une mesure par minute) et du journal : quand, jusqu'où, quelle appli pesait,
 ce que RamWatch ou l'utilisateur a fait.
 
+Depuis le diagnostic (cahier § 5.12), un ralentissement peut aussi venir d'ailleurs, mémoire au vert :
+disque saturé, processeur bridé ou saturé. Ces minutes forment leurs propres épisodes
+(episodes_autres), racontés par « la mémoire allait bien : … ».
+
 Logique pure : aucun import d'AppKit, testable sous Windows. Sur Mac, le niveau d'une mesure
 passée se lit sur la part libre (colonne « disponible ») : le niveau de pression de macOS
 n'est pas gardé dans l'historique, la part libre en est l'équivalent chiffré.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from . import diagnostic
 from . import format as fmt
 from .historique import GainHistorique, PointHistorique
 from .seuils import ValeursSeuils
@@ -53,6 +59,8 @@ class Episode:
     pic: PointHistorique        # mesure la plus haute (pression ou mémoire engagée)
     niveau_max: int             # 1 orange, 2 rouge
     en_cours: bool
+    cause: str = ""             # vide : épisode de mémoire ; sinon diagnostic.DISQUE, PROCESSEUR…
+    appli_cause: str = ""
 
     @property
     def duree(self) -> timedelta:
@@ -108,18 +116,52 @@ def episodes(points: list[PointHistorique], seuils: ValeursSeuils, maintenant: d
     return gardes
 
 
+def episodes_autres(points: list[PointHistorique], seuils: ValeursSeuils, maintenant: datetime) -> list[Episode]:
+    """Épisodes « ce n'est pas la mémoire » : minutes au vert dont l'historique note une cause,
+    mêmes règles de durée et de fusion. La cause et l'appli retenues sont les plus fréquentes."""
+    trouves: list[Episode] = []
+    dedans: list[PointHistorique] = []
+    courant: Episode | None = None
+    for p in points:
+        if niveau_point(p, seuils) > 0 or not p.cause:
+            continue
+        if courant is not None and p.quand - courant.fin <= FUSION_MAX:
+            courant.fin = p.quand
+            dedans.append(p)
+            continue
+        if courant is not None:
+            trouves.append(_conclure(courant, dedans))
+        courant, dedans = Episode(p.quand, p.quand, p, 1, False), [p]
+    if courant is not None:
+        trouves.append(_conclure(courant, dedans))
+    gardes = [e for e in trouves if e.duree >= DUREE_MIN]
+    if gardes and points and gardes[-1].fin == points[-1].quand and maintenant - points[-1].quand <= EN_COURS_MAX:
+        gardes[-1].en_cours = True
+    return gardes
+
+
+def _conclure(e: Episode, dedans: list[PointHistorique]) -> Episode:
+    """Fixe la cause la plus fréquente de l'épisode, et l'appli la plus fréquente pour cette cause."""
+    e.cause = Counter(p.cause for p in dedans).most_common(1)[0][0]
+    applis = [p.appli_cause for p in dedans if p.cause == e.cause and p.appli_cause]
+    e.appli_cause = Counter(applis).most_common(1)[0][0] if applis else ""
+    return e
+
+
 # --- Récit ------------------------------------------------------------------------------
 
 def _heure(quand: datetime) -> str:
     return f"{quand.hour} h {quand.minute:02d}"
 
 
-def _phrase_moment(e: Episode, mesure: str) -> str:
+def _debut(e: Episode) -> str:
     if e.en_cours:
-        debut = f"Depuis {_heure(e.debut)} ({fmt.duree(e.duree)})"
-    else:
-        debut = f"De {_heure(e.debut)} à {_heure(e.fin + INTERVALLE)} ({fmt.duree(e.duree)})"
-    return f"{debut}, la {mesure} est montée jusqu'à {e.pic.commit} %."
+        return f"Depuis {_heure(e.debut)} ({fmt.duree(e.duree)})"
+    return f"De {_heure(e.debut)} à {_heure(e.fin + INTERVALLE)} ({fmt.duree(e.duree)})"
+
+
+def _phrase_moment(e: Episode, mesure: str) -> str:
+    return f"{_debut(e)}, la {mesure} est montée jusqu'à {e.pic.commit} %."
 
 
 def _phrase_appli(e: Episode, points: list[PointHistorique]) -> str:
@@ -234,6 +276,8 @@ def _liste(noms: list[str]) -> str:
 def raconter(e: Episode, points: list[PointHistorique], lignes: list[LigneJournal],
              gains: list[GainHistorique], mode_auto_actuel: bool, maintenant: datetime) -> str:
     """Le récit complet d'un épisode, en deux à trois phrases."""
+    if e.cause:
+        return f"{_debut(e)}, la mémoire allait bien : {diagnostic.phrase(e.cause, e.appli_cause, False)}."
     morceaux = (_phrase_moment(e, "pression mémoire"), _phrase_appli(e, points),
                 _phrase_actions(e, lignes, gains, mode_auto_actuel, maintenant))
     return " ".join(m for m in morceaux if m)

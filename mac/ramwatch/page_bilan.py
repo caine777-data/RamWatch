@@ -86,7 +86,10 @@ class PageBilan(Page):
         return False
 
     def _raconter(self, maintenant: datetime) -> list[tuple[int, str]]:
-        trouves = recits.episodes(self._points, self.d.reglages.seuils, maintenant)[-NB_RECITS:]
+        # Ralentissements de mémoire et « ce n'est pas la mémoire » (§ 5.12), mêlés dans l'ordre du temps.
+        seuils = self.d.reglages.seuils
+        trouves = sorted(recits.episodes(self._points, seuils, maintenant)
+                         + recits.episodes_autres(self._points, seuils, maintenant), key=lambda e: e.debut)[-NB_RECITS:]
         if not trouves:
             return []
         # Le journal garde 30 jours : seules les lignes des dernières 24 h (et la veille, pour l'état

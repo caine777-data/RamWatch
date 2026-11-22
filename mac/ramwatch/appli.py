@@ -11,6 +11,7 @@ que l'appli construite démarre) ; --panneau ouvre le panneau dès le lancement.
 
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import objc
@@ -24,6 +25,7 @@ from . import format as fmt
 from .anticipation import Anticipation
 from .arbitre import Arbitre, Branchements
 from .avis import Avis
+from .diagnostic import SuiviCauses
 from .detecteurs import DetecteurEmballes, DetecteurFuites
 from .efficacite import ModeEfficacite
 from .fenetre import FenetrePrincipale
@@ -44,6 +46,7 @@ from .niveaux import EtatMemoire
 from .panneau import ControleurPanneau
 from .pilotes import GestionPilotes
 from .reglages import Reglages
+from .sondes_systeme import SondesSysteme
 from .systeme import LecteurProcessus, ProcesseurTotal, lire_etat
 
 RELEVE_S = 5.0
@@ -68,6 +71,8 @@ class Controleur(NSObject):
         self.lecteur = LecteurProcessus()
         self.suivi = SuiviActivite()
         self.processeur = ProcesseurTotal()
+        self.sondes_systeme = SondesSysteme()   # disque, chaleur : le diagnostic « ce n'est pas la mémoire »
+        self.causes = SuiviCauses()
         self.premier_plan = None
         self.etat: EtatMemoire | None = None
         self.groupes: list[Groupe] = []
@@ -90,7 +95,7 @@ class Controleur(NSObject):
         """Ouvre la grande fenêtre sur une page (menu de l'icône, panneau)."""
         self.panneau.cacher()
         if self.fenetre is None:
-            self.fenetre = creer_fenetre(self.donnees)
+            self.fenetre = creer_fenetre(self.donnees, lambda: self.causes.annonce_en_cours)
             self.donnees.montrer_page = self.fenetre.montrer
         self.fenetre.montrer(nom)
 
@@ -148,7 +153,10 @@ class Controleur(NSObject):
         self.processeur.relever()
         self.arbitre.surveiller(self.etat, self.groupes)
         self.mode_jeu.suivre(self.groupes)
-        historique.mesurer(self.etat, self.groupes, self.processeur.moyenne_depuis_dernier_appel())
+        # Le diagnostic est enregistré avant l'historique : mesurer résume la minute écoulée.
+        self.causes.enregistrer(self.sondes_systeme.relever(self.processeur.total, self.groupes),
+                                self.etat.niveau(self.reglages.seuils))
+        historique.mesurer(self.etat, self.groupes, self.processeur.moyenne_depuis_dernier_appel(), self.causes)
         if horloge.maintenant().date() != self._jour_resume:  # minuit passé : la veille est complète
             self._jour_resume = horloge.maintenant().date()
             resume.mettre_a_jour(self.reglages.seuils, horloge.maintenant())
@@ -308,11 +316,11 @@ def creer_arbitre(reglages: Reglages, avis: Avis, premier_plan) -> Arbitre:
                    efficacite, DetecteurEmballes(premier_plan), DetecteurFuites())
 
 
-def creer_fenetre(donnees: Donnees) -> FenetrePrincipale:
-    """La grande fenêtre et ses sept pages (0.4)."""
+def creer_fenetre(donnees: Donnees, annonce_diagnostic: Callable[[], str | None] = lambda: None) -> FenetrePrincipale:
+    """La grande fenêtre et ses sept pages (0.4). annonce_diagnostic alimente l'Accueil (§ 5.12)."""
     conseils = PageConseils(donnees)
     pages = {
-        "Accueil": PageAccueil(donnees), "Applis": PageApplis(donnees), "Processeur": PageProcesseur(donnees),
+        "Accueil": PageAccueil(donnees, annonce_diagnostic), "Applis": PageApplis(donnees), "Processeur": PageProcesseur(donnees),
         "Bilan": PageBilan(donnees), "Conseils": conseils, "Journal": PageJournal(donnees),
         "Réglages": PageReglages(donnees),
     }

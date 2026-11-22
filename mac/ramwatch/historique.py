@@ -4,6 +4,10 @@ une mesure par minute et chaque gain, gardés 7 jours dans historique.csv.
 
 Format, une ligne par événement, séparateur « ; » (retiré des libellés) :
   M;date;commit %;RAM disponible %;commit octets;limite octets;plus grosse appli;ses octets;processeur %
+   ;disque %;vitesse permise au processeur %;carte graphique %;cause;appli en cause
+  (les cinq dernières colonnes sont celles du diagnostic, voir diagnostic.py : absentes des lignes
+  plus anciennes, -1 : grandeur inconnue, cause vide : rien ne saturait ; la carte vaut toujours -1
+  sur Mac, la colonne garde sa place pour que le format reste celui de Windows)
   G;date;1 si durable;type;appli;octets
 
 Sur Mac, il n'y a pas de mémoire engagée : les colonnes gardent leur place et leur sens
@@ -22,6 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import chemins, horloge
+from .diagnostic import SuiviCauses
 from .groupes import Groupe
 from .niveaux import EtatMemoire
 
@@ -41,6 +46,11 @@ class PointHistorique:
     plus_grosse: str
     plus_grosse_octets: int
     processeur: int = -1  # -1 : non mesuré (lignes d'avant la 0.9.0 de Windows)
+    disque: int = -1      # -1 : inconnu, ou mesure d'avant le diagnostic
+    limite: int = -1
+    carte: int = -1
+    cause: str = ""       # ce qui saturait cette minute (diagnostic.cause)
+    appli_cause: str = ""
 
 
 @dataclass
@@ -72,12 +82,17 @@ def _ajouter(ligne: str) -> None:
         pass
 
 
-def mesurer(etat: EtatMemoire, groupes: list[Groupe], processeur_pourcent: int) -> None:
-    """Note l'état de la mémoire, la plus grosse appli et le processeur, une fois par minute."""
+def mesurer(etat: EtatMemoire, groupes: list[Groupe], processeur_pourcent: int, causes: SuiviCauses | None = None) -> None:
+    """Note l'état de la mémoire, la plus grosse appli, le processeur et le diagnostic, une fois par minute.
+
+    Sans suivi de causes (outils et anciens tests), la ligne garde l'ancien format, sans les
+    colonnes du diagnostic : lire() sait la relire.
+    """
     global _prochaine_mesure
     maintenant = horloge.maintenant()
     if _prochaine_mesure is not None and maintenant < _prochaine_mesure:
         return
+    d = causes.resumer_minute() if causes is not None else None
     _prochaine_mesure = maintenant + INTERVALLE_MESURE
     plus_grosse = max(groupes, key=lambda g: g.octets, default=None)
     champs = [
@@ -86,6 +101,8 @@ def mesurer(etat: EtatMemoire, groupes: list[Groupe], processeur_pourcent: int) 
         _nettoyer(plus_grosse.libelle) if plus_grosse else "", plus_grosse.octets if plus_grosse else 0,
         processeur_pourcent,
     ]
+    if d is not None:
+        champs += [d.disque, d.limite, d.carte, _nettoyer(d.cause), _nettoyer(d.appli)]
     _ajouter(";".join(str(c) for c in champs))
 
 
@@ -111,11 +128,11 @@ def purger() -> None:
         fichier.write_text("".join(ligne + "\n" for ligne in gardees), encoding="utf-8")
 
 
-def _entier(texte: str) -> int:
+def _entier(texte: str, defaut: int = 0) -> int:
     try:
         return int(texte)
     except ValueError:
-        return 0
+        return defaut
 
 
 def lire(depuis: datetime) -> tuple[list[PointHistorique], list[GainHistorique]]:
@@ -134,9 +151,13 @@ def lire(depuis: datetime) -> tuple[list[PointHistorique], list[GainHistorique]]
         if quand < depuis:
             continue
         if c[0] == "M" and len(c) >= 8:
+            # Les cinq colonnes du diagnostic ne sont lues que si la ligne les a toutes.
+            diag = len(c) >= 14
             points.append(PointHistorique(
                 quand, _entier(c[2]), _entier(c[3]), _entier(c[4]), _entier(c[5]), c[6], _entier(c[7]),
-                _entier(c[8]) if len(c) >= 9 else -1))
+                _entier(c[8]) if len(c) >= 9 else -1,
+                _entier(c[9], -1) if diag else -1, _entier(c[10], -1) if diag else -1,
+                _entier(c[11], -1) if diag else -1, c[12] if diag else "", c[13] if diag else ""))
         elif c[0] == "G" and len(c) >= 6:
             gains.append(GainHistorique(quand, c[2] == "1", c[3], c[4], _entier(c[5])))
     return points, gains

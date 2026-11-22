@@ -7,6 +7,7 @@ Sur Mac, l'œil gauche montre la mémoire libre annoncée par macOS, l'œil droi
 mémoire (la jauge du panneau). Pas de gain « temporaire » : il n'y a pas de dégonflage.
 """
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from . import charte, hibou, historique, horloge, journal
@@ -32,8 +33,10 @@ def _rapprocher(valeur: float, cible: float, tolerance: float) -> tuple[float, b
 class PageAccueil(Page):
     titre = "Accueil"
 
-    def __init__(self, donnees) -> None:
+    def __init__(self, donnees, annonce_diagnostic: Callable[[], str | None] = lambda: None) -> None:
         super().__init__(donnees)
+        # « Ce n'est pas la mémoire : … » (§ 5.12), ou None ; affichée quand la mémoire n'a pas de cause à donner.
+        self._annonce_diagnostic = annonce_diagnostic
         # Valeurs affichées, qui rejoignent les valeurs réelles en douceur (jamais de clignotement).
         self._gauche = self._droite = self._paupieres = self._eclat = 0.0
         self._cibles = [0.0, 0.0, 0.0, 0.0]
@@ -123,8 +126,10 @@ class PageAccueil(Page):
         total = getattr(self.d.processeur, "total", None)
         if total is not None:
             self._ligne(self.p["nuit600"], f"Processeur : {total} %", x, y + 124)
-        if niveau:
-            self.texte(e.cause(seuils), x, y + 148, COURANT, charte.texte_niveau(niveau, self.d.clair))
+        # Mémoire en alerte : sa cause. Mémoire au vert mais Mac qui rame : ce qui sature à la place.
+        phrase_cause = e.cause(seuils) if niveau else self._annonce_diagnostic()
+        if phrase_cause:
+            self.texte(phrase_cause, x, y + 148, COURANT, charte.texte_niveau(max(niveau, 1), self.d.clair))
 
     def _ligne(self, pastille: int, libelle: str, x: float, y: float) -> None:
         self.remplir(x, y + 4, 10, 10, 5, pastille)
