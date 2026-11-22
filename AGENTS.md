@@ -217,7 +217,7 @@ RamWatch/
 ## Prochaine étape
 Bilan du 2026-11-22. Ordre conseillé à Cédric : A, puis C, puis B (choix à confirmer par lui).
 - **Essais de Cédric** : Windows 0.11.0 et Mac 0.6.0 (récits + « Mettre de côté »). Builds : `Downloads\RamWatch-decote\windows\build\RamWatch.exe`, .dmg dans les artefacts du dernier run Mac de `de-cote`.
-- **Publication, sur son feu vert seulement** : fusion de `de-cote` dans `main`, tags `v0.10.0` et `mac-v0.5.0` (récits, déjà dans `main`), puis `v0.11.0` et `mac-v0.6.0`. Sauter directement aux 0.11.0 / 0.6.0 est possible si Cédric le préfère. Mac 0.3 et 0.4 sont déjà dans `main` ; le tag `mac-v0.4.0` n'a plus d'objet.
+- **Publié le 2026-11-22** (feu vert de Cédric) : `main` = 898748d ; releases Windows v0.10.0, v0.11.0, v0.12.0 (Latest) et Mac mac-v0.5.0, mac-v0.6.0, mac-v0.7.0 (préversions). Piège : GitHub ne déclenche aucun workflow quand plus de trois tags sont poussés d'un coup ; les releases ont été lancées par `gh workflow run <fichier> --ref <tag>`, de la plus ancienne à la plus récente.
 - **A. Consolider** : observer le mode automatique sur une vraie saturation (une partie, une session ComfyUI), corriger ce qui en sort. Sur Mac, vérifier le réglage « Fermer les fenêtres à la fermeture d'une app » pour la reprise des documents.
 - **C. Finitions** : signature et notarisation du .dmg. (L'épinglage de l'icône Windows et le vrai « À propos » existent déjà : `Demarrage.cs`, `FenetreAPropos.cs`.)
 - **B. Étape 7, gratuit + Pro** (cahier § 11) : licence dans l'appli (Gratuit, Essai 14 jours, Pro, clé Lemon Squeezy), puis MSIX pour le Microsoft Store. Prix à fixer (proposé 5 à 7 €, achat unique). Aucune vente avant la micro-entreprise et l'accord de la DRH.
