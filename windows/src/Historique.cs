@@ -8,7 +8,9 @@
 //
 // Format, une ligne par événement, séparateur « ; » (retiré des libellés) :
 //   M;date;commit %;RAM disponible %;commit octets;limite octets;plus grosse appli;ses octets;processeur %
-//   (le processeur, moyenne de la minute, arrive en 0.9.0 : absent des lignes plus anciennes)
+//            ;disque %;vitesse permise au processeur %;carte graphique %;cause;appli en cause
+//   (le processeur arrive en 0.9.0, le diagnostic en 0.12.0 : absents des lignes plus anciennes ;
+//   -1 : grandeur inconnue, cause vide : rien ne saturait. Voir Diagnostic.cs.)
 //   G;date;1 si durable;type;appli;octets
 
 using System;
@@ -28,6 +30,8 @@ namespace RamWatch
         public string PlusGrosse;
         public long PlusGrosseOctets;
         public int Processeur = -1;   // -1 : mesure d'avant la 0.9.0
+        public int Disque = -1, Limite = -1, Carte = -1;   // -1 : inconnu ou mesure d'avant la 0.12.0
+        public string Cause = "", AppliCause = "";         // ce qui saturait cette minute (Diagnostic.Cause)
     }
 
     internal sealed class GainHistorique
@@ -47,16 +51,17 @@ namespace RamWatch
 
         private static DateTime _prochaineMesure = DateTime.MinValue;
 
-        /// <summary>Note l'état de la mémoire, la plus grosse appli et le processeur, une fois par minute.</summary>
-        public static void Mesurer(EtatMemoire etat, List<GroupeProcessus> groupes, MesureProcesseur processeur)
+        /// <summary>Note l'état de la mémoire, la plus grosse appli, le processeur et le diagnostic, une fois par minute.</summary>
+        public static void Mesurer(EtatMemoire etat, List<GroupeProcessus> groupes, MesureProcesseur processeur, SuiviCauses causes)
         {
             if (Horloge.Maintenant() < _prochaineMesure || etat == null) return;
+            MinuteDiagnostic d = causes.ResumerMinute();
             _prochaineMesure = Horloge.Maintenant().AddSeconds(INTERVALLE_MESURE_S);
             GroupeProcessus plusGrosse = groupes.OrderByDescending(g => g.PriveeOctets).FirstOrDefault();
             Ajouter(string.Join(";", "M", Horloge.Maintenant().ToString(FORMAT_DATE, CultureInfo.InvariantCulture),
                 etat.PourcentCommit, etat.PourcentDisponible, etat.CommitOctets, etat.LimiteCommitOctets,
                 plusGrosse == null ? "" : Nettoyer(plusGrosse.Libelle), plusGrosse == null ? 0 : plusGrosse.PriveeOctets,
-                processeur.MoyenneDepuisDernierAppel()));
+                processeur.MoyenneDepuisDernierAppel(), d.Disque, d.Limite, d.Carte, Nettoyer(d.Cause), Nettoyer(d.Appli)));
         }
 
         /// <summary>Note un gain. durable : la mémoire ne revient pas d'elle-même (voir l'en-tête).</summary>
@@ -104,7 +109,10 @@ namespace RamWatch
                     {
                         Quand = quand, Commit = Entier(c[2]), Disponible = Entier(c[3]),
                         CommitOctets = Long(c[4]), LimiteOctets = Long(c[5]), PlusGrosse = c[6], PlusGrosseOctets = Long(c[7]),
-                        Processeur = c.Length >= 9 ? Entier(c[8]) : -1
+                        Processeur = c.Length >= 9 ? Entier(c[8]) : -1,
+                        Disque = c.Length >= 14 ? Entier(c[9], -1) : -1, Limite = c.Length >= 14 ? Entier(c[10], -1) : -1,
+                        Carte = c.Length >= 14 ? Entier(c[11], -1) : -1,
+                        Cause = c.Length >= 14 ? c[12] : "", AppliCause = c.Length >= 14 ? c[13] : ""
                     });
                 else if (c[0] == "G" && c.Length >= 6)
                     gains.Add(new GainHistorique { Quand = quand, Durable = c[2] == "1", Type = c[3], Appli = c[4], Octets = Long(c[5]) });
@@ -125,7 +133,7 @@ namespace RamWatch
 
         private static string Nettoyer(string texte) { return (texte ?? "").Replace(';', ','); }
 
-        private static int Entier(string s) { int v; return int.TryParse(s, out v) ? v : 0; }
+        private static int Entier(string s, int defaut = 0) { int v; return int.TryParse(s, out v) ? v : defaut; }
 
         private static long Long(string s) { long v; return long.TryParse(s, out v) ? v : 0; }
     }

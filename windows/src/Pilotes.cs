@@ -94,6 +94,8 @@ namespace RamWatch
         private const int MESURE_LIBERATION_S = 20;    // déchargement et ramasse-miettes terminés
         // Au-delà de 1 Go repris depuis la libération, les données ont été rechargées : on pourra relibérer.
         private const long RECHARGEMENT_OCTETS = 1024L * 1024 * 1024;
+        // En dessous, décharger des modèles pour une partie ne changerait rien à la carte graphique.
+        private const long CARTE_MIN_OCTETS = 500L * 1024 * 1024;
 
         private sealed class Etat
         {
@@ -147,6 +149,28 @@ namespace RamWatch
                 e.Libere = e.Pilote.UneLiberationParRepos;
                 e.Mesure = DateTime.Now.AddSeconds(MESURE_LIBERATION_S);
             }
+        }
+
+        /// <summary>Au début d'une partie (§ 5.12) : libère, sans attendre le délai d'inactivité, chaque pilote
+        /// au repos qui tient au moins 500 Mo de la carte graphique. Jamais un pilote qui calcule.
+        /// octetsCarte : mémoire de la carte tenue par un groupe. Renvoie les noms des pilotes libérés.</summary>
+        public List<string> LibererCarte(List<GroupeProcessus> groupes, Func<GroupeProcessus, long> octetsCarte)
+        {
+            List<string> liberes = new List<string>();
+            foreach (Etat e in _etats)
+            {
+                IPilote p = e.Pilote;
+                if (!p.PeutLiberer || p.EstOccupe || e.Libere || e.Mesure != DateTime.MaxValue) continue;
+                long carte = groupes.Where(p.EstConcerne).Sum(octetsCarte);
+                if (carte < CARTE_MIN_OCTETS) continue;
+                e.AvantOctets = Octets(p, groupes);
+                p.Liberer(groupes);
+                e.Libere = p.UneLiberationParRepos;
+                e.Mesure = DateTime.Now.AddSeconds(MESURE_LIBERATION_S);
+                Journal.Ecrire("Carte libérée", p.Nom, Format.Go(carte) + " de carte graphique, pour la partie");
+                liberes.Add(p.Nom);
+            }
+            return liberes;
         }
 
         /// <summary>Nom d'une appli pilotée qui travaille en ce moment, ou null (profil Création).</summary>

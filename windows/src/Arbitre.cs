@@ -73,6 +73,9 @@ namespace RamWatch
         // jusqu'au prochain démarrage de RamWatch (RazerAppEngine, deux refus le 2026-11-12).
         private readonly HashSet<string> _resistantes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly GestionPilotes _pilotes = new GestionPilotes(new PiloteComfyUI(), new PiloteOllama(), new PiloteDemons());
+
+        /// <summary>Les pilotes, pour la libération de la carte graphique au début d'une partie (ModeJeu, § 5.12).</summary>
+        public GestionPilotes Pilotes { get { return _pilotes; } }
         private readonly Anticipation _anticipation = new Anticipation();
         private readonly DetecteurEmballes _emballes = new DetecteurEmballes();
         private readonly ModeEfficacite _efficacite = new ModeEfficacite();

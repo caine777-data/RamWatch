@@ -52,7 +52,9 @@ namespace RamWatch
         private List<KeyValuePair<int, string>> Raconter(DateTime maintenant)
         {
             List<KeyValuePair<int, string>> recits = new List<KeyValuePair<int, string>>();
-            List<Episode> trouves = Recits.Episodes(_points, _reglages.Seuils, maintenant);
+            // Ralentissements de mémoire et « ce n'est pas la mémoire » (§ 5.12), mêlés dans l'ordre du temps.
+            List<Episode> trouves = Recits.Episodes(_points, _reglages.Seuils, maintenant)
+                .Concat(Recits.EpisodesAutres(_points, _reglages.Seuils, maintenant)).OrderBy(e => e.Debut).ToList();
             if (trouves.Count == 0) return recits;
             // Le journal garde 30 jours : seules les lignes des dernières 24 h (et la veille, pour l'état
             // du mode automatique ou d'une partie au début de la période) servent au récit.

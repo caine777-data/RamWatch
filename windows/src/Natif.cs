@@ -245,5 +245,48 @@ namespace RamWatch
 
         [DllImport("dwmapi.dll")]
         public static extern int DwmSetWindowAttribute(IntPtr fenetre, int attribut, ref int valeur, int taille);
+
+        // --- Compteurs de performance (PDH), pour le diagnostic « ce n'est pas la mémoire » ---
+        // PdhAddEnglishCounter accepte le nom anglais du compteur sur un Windows français : les noms
+        // traduits (« Disque physique », « % d'inactivité ») changeraient d'une langue à l'autre.
+
+        public const uint PDH_FMT_DOUBLE = 0x00000200;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PDH_FMT_COUNTERVALUE_ITEM
+        {
+            public IntPtr Nom;          // nom de l'instance (« 1 C: », « svchost#3 »)
+            public uint Statut;
+            public uint Bourrage;       // alignement de la valeur double sur 8 octets
+            public double Valeur;
+        }
+
+        [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+        public static extern uint PdhOpenQuery(string source, IntPtr donnee, out IntPtr requete);
+
+        [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+        public static extern uint PdhAddEnglishCounter(IntPtr requete, string chemin, IntPtr donnee, out IntPtr compteur);
+
+        [DllImport("pdh.dll")]
+        public static extern uint PdhCollectQueryData(IntPtr requete);
+
+        [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+        public static extern uint PdhGetFormattedCounterArray(IntPtr compteur, uint format, ref uint taille, out uint nombre, IntPtr tampon);
+
+        // --- Alimentation : un processeur bridé sur batterie l'est le plus souvent par l'économie d'énergie ---
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SYSTEM_POWER_STATUS
+        {
+            public byte ACLineStatus;   // 0 sur batterie, 1 sur secteur, 255 inconnu
+            public byte BatteryFlag;
+            public byte BatteryLifePercent;
+            public byte SystemStatusFlag;
+            public uint BatteryLifeTime;
+            public uint BatteryFullLifeTime;
+        }
+
+        [DllImport("kernel32.dll")]
+        public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS etat);
     }
 }

@@ -7,6 +7,10 @@
 //
 // Le niveau d'une mesure passée suit la règle de EtatMemoire (mémoire engagée ou RAM disponible,
 // le pire des deux), appliquée aux seuils réglés par l'utilisateur.
+//
+// Depuis la 0.12.0 (cahier § 5.12), un ralentissement peut aussi venir d'ailleurs, mémoire au vert :
+// disque saturé, processeur bridé ou saturé, carte graphique pleine. Ces minutes forment leurs
+// propres épisodes (EpisodesAutres), racontés par « la mémoire allait bien : … ».
 
 using System;
 using System.Collections.Generic;
@@ -29,6 +33,8 @@ namespace RamWatch
         public PointHistorique Pic;        // mesure où la mémoire engagée était la plus haute
         public int NiveauMax;              // 1 orange, 2 rouge
         public bool EnCours;
+        public string Cause = "";          // vide : épisode de mémoire ; sinon Diagnostic.DISQUE, CARTE…
+        public string AppliCause = "";
 
         public TimeSpan Duree { get { return Fin - Debut + Recits.INTERVALLE; } }
     }
@@ -109,24 +115,65 @@ namespace RamWatch
             return gardes;
         }
 
+        /// <summary>Épisodes « ce n'est pas la mémoire » : minutes au vert dont l'historique note une cause,
+        /// mêmes règles de durée et de fusion. La cause et l'appli retenues sont les plus fréquentes.</summary>
+        public static List<Episode> EpisodesAutres(List<PointHistorique> points, ValeursSeuils seuils, DateTime maintenant)
+        {
+            List<Episode> trouves = new List<Episode>();
+            List<PointHistorique> dedans = null;
+            Episode courant = null;
+            foreach (PointHistorique p in points)
+            {
+                if (NiveauPoint(p, seuils) > 0 || string.IsNullOrEmpty(p.Cause)) continue;
+                if (courant != null && p.Quand - courant.Fin <= FUSION_MAX)
+                {
+                    courant.Fin = p.Quand;
+                    dedans.Add(p);
+                    continue;
+                }
+                if (courant != null) trouves.Add(Conclure(courant, dedans));
+                courant = new Episode { Debut = p.Quand, Fin = p.Quand, Pic = p, NiveauMax = 1 };
+                dedans = new List<PointHistorique> { p };
+            }
+            if (courant != null) trouves.Add(Conclure(courant, dedans));
+            List<Episode> gardes = trouves.Where(e => e.Duree >= DUREE_MIN).ToList();
+            if (gardes.Count > 0 && points.Count > 0 && gardes[gardes.Count - 1].Fin == points[points.Count - 1].Quand
+                && maintenant - points[points.Count - 1].Quand <= EN_COURS_MAX)
+                gardes[gardes.Count - 1].EnCours = true;
+            return gardes;
+        }
+
+        private static Episode Conclure(Episode e, List<PointHistorique> dedans)
+        {
+            e.Cause = dedans.GroupBy(p => p.Cause).OrderByDescending(g => g.Count()).First().Key;
+            e.AppliCause = dedans.Where(p => p.Cause == e.Cause && p.AppliCause.Length > 0).GroupBy(p => p.AppliCause)
+                .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? "";
+            return e;
+        }
+
         // --- Récit ---------------------------------------------------------------
 
         /// <summary>Le récit complet d'un épisode, en deux à trois phrases.</summary>
         public static string Raconter(Episode e, List<PointHistorique> points, List<LigneJournal> lignes,
             List<GainHistorique> gains, bool modeAutoActuel, DateTime maintenant)
         {
+            if (e.Cause.Length > 0) return Debut(e) + ", la mémoire allait bien : " + Diagnostic.Phrase(e.Cause, e.AppliCause, false) + ".";
             string[] morceaux = { PhraseMoment(e), PhraseAppli(e, points), PhraseActions(e, lignes, gains, modeAutoActuel, maintenant) };
             return string.Join(" ", morceaux.Where(m => m.Length > 0).ToArray());
         }
 
         private static string Heure(DateTime quand) { return quand.Hour + " h " + quand.Minute.ToString("00"); }
 
-        private static string PhraseMoment(Episode e)
+        private static string Debut(Episode e)
         {
-            string debut = e.EnCours
+            return e.EnCours
                 ? "Depuis " + Heure(e.Debut) + " (" + Format.Duree(e.Duree) + ")"
                 : "De " + Heure(e.Debut) + " à " + Heure(e.Fin + INTERVALLE) + " (" + Format.Duree(e.Duree) + ")";
-            return debut + ", la mémoire engagée est montée jusqu'à " + e.Pic.Commit + " %.";
+        }
+
+        private static string PhraseMoment(Episode e)
+        {
+            return Debut(e) + ", la mémoire engagée est montée jusqu'à " + e.Pic.Commit + " %.";
         }
 
         // L'appli la plus lourde au sommet, et sa croissance si elle était déjà là juste avant.

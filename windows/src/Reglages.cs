@@ -37,12 +37,17 @@ namespace RamWatch
         // Un fichier d'avant la 0.9.0 n'a pas ce champ : la valeur du constructeur reste.
         public bool ModeEfficacite { get; set; }
 
+        // Au début d'une partie, demander à ComfyUI et Ollama de rendre la mémoire de la carte graphique
+        // qu'ils tiennent sans calculer (0.12.0, cahier § 5.12). Actif par défaut, comme le mode efficacité.
+        public bool LibererCartePourJouer { get; set; }
+
         // « Automatique » (suit Windows), « Clair » ou « Sombre » (0.9.1) ; voir Charte.Appliquer.
         public string Theme { get; set; }
 
         public Reglages()
         {
             ModeEfficacite = true;
+            LibererCartePourJouer = true;
             Theme = Charte.THEME_AUTO;
             Seuils = new ValeursSeuils();
             Jamais = new List<string>();

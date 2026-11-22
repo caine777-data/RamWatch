@@ -16,13 +16,19 @@ namespace RamWatch
     internal sealed class ModeJeu
     {
         private readonly MiseDeCote _deCote;
+        private readonly Action<List<GroupeProcessus>> _avantPartie;
         private readonly Action<string> _notifier;
         private bool _jeuPrecedent;
 
-        public ModeJeu(MiseDeCote deCote, Action<string> notifier)
+        public ModeJeu(MiseDeCote deCote, Action<string> notifier) : this(deCote, notifier, null) { }
+
+        /// <param name="avantPartie">Appelé au début d'une partie après la mise de côté : libère la carte
+        /// graphique (§ 5.12). null dans les tests qui n'en ont pas besoin.</param>
+        public ModeJeu(MiseDeCote deCote, Action<string> notifier, Action<List<GroupeProcessus>> avantPartie)
         {
             _deCote = deCote;
             _notifier = notifier;
+            _avantPartie = avantPartie;
         }
 
         /// <summary>À appeler à chaque relevé frais des processus.</summary>
@@ -33,6 +39,7 @@ namespace RamWatch
             {
                 Journal.Ecrire("Partie", jeu.Libelle, "jeu détecté");
                 _deCote.MettreDeCote(groupes, MiseDeCote.AVANT_JEU);
+                if (_avantPartie != null) _avantPartie(groupes);
             }
             if (jeu == null && _jeuPrecedent)
             {

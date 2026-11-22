@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.11.0";
+        public const string VERSION = "0.12.0";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
@@ -68,6 +68,8 @@ namespace RamWatch
         private EtatMemoire _etat;
         private List<GroupeProcessus> _groupes = new List<GroupeProcessus>();
         private readonly MesureProcesseur _processeur = new MesureProcesseur();
+        private readonly SondesSysteme _sondes = new SondesSysteme();   // disque, bridage, carte graphique (§ 5.12)
+        private readonly SuiviCauses _causes = new SuiviCauses();
         private int _nbReleves;
         private int _dernierPourcent = -1;
         private int _dernierNiveau = -1;
@@ -87,7 +89,7 @@ namespace RamWatch
             Historique.Purger();
             _arbitre = new Arbitre(_reglages, Notifier);
             _deCote = new MiseDeCote(_reglages);
-            _modeJeu = new ModeJeu(_deCote, Notifier);
+            _modeJeu = new ModeJeu(_deCote, Notifier, LibererCartePourJouer);
             _panneau = new Panneau(Notifier, _reglages, BasculerModeAuto, OuvrirReglages);
             _panneau.OuvrirBilan = OuvrirBilan;
             _panneau.OuvrirJournal = delegate { OuvrirPrincipale("Journal"); };
@@ -151,7 +153,8 @@ namespace RamWatch
             bool groupesFrais = _panneau.Visible || fenetreOuverte || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
             if (groupesFrais) _groupes = _suivi.Echantillonner();
 
-            Historique.Mesurer(_etat, _groupes, _processeur);
+            _causes.Enregistrer(_sondes.Relever(_processeur.Total, _groupes), _etat.Niveau);
+            Historique.Mesurer(_etat, _groupes, _processeur, _causes);
             if (Horloge.Maintenant().Date != _jourResume)   // minuit passé : la veille est complète
             {
                 _jourResume = Horloge.Maintenant().Date;
@@ -160,6 +163,20 @@ namespace RamWatch
             if (_panneau.Visible) _panneau.MettreAJour(_etat, _groupes);
             if (groupesFrais) _modeJeu.Suivre(_groupes);
             _arbitre.Surveiller(_etat, _groupes, groupesFrais, _reglages.ModeAuto);
+        }
+
+        // Début d'une partie : ComfyUI et Ollama rendent la carte graphique qu'ils gardent au repos (§ 5.12).
+        private void LibererCartePourJouer(List<GroupeProcessus> groupes)
+        {
+            if (!_reglages.LibererCartePourJouer) return;
+            Dictionary<int, long> parPid = _sondes.CarteParProcessus();
+            List<string> liberes = _arbitre.Pilotes.LibererCarte(groupes, delegate(GroupeProcessus g)
+            {
+                long total = 0, octets;
+                foreach (int pid in g.Ids) if (parPid.TryGetValue(pid, out octets)) total += octets;
+                return total;
+            });
+            if (liberes.Count > 0) Notifier("Partie : " + string.Join(" et ", liberes) + " libèrent la carte graphique.");
         }
 
         private void EpinglerUneFois()
@@ -327,7 +344,8 @@ namespace RamWatch
                 PageConseils conseils = new PageConseils(groupes, etat);
                 Dictionary<string, IPage> pages = new Dictionary<string, IPage>
                 {
-                    { "Accueil", new PageAccueil(etat, groupes, delegate { return _arbitre.Profil; }, _reglages, BasculerModeAuto) },
+                    { "Accueil", new PageAccueil(etat, groupes, delegate { return _arbitre.Profil; }, _reglages, BasculerModeAuto,
+                        delegate { return _causes.AnnonceEnCours; }) },
                     { "Applis", new PageApplis(groupes, _reglages, _arbitre) },
                     { "Processeur", new PageProcesseur(groupes, _processeur, _reglages, _arbitre, BasculerEfficacite) },
                     { "Bilan", new PageBilan(_reglages) },

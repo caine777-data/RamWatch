@@ -37,10 +37,12 @@ namespace RamWatch
         private DateTime _relectureGains = DateTime.MinValue, _contentJusqua = DateTime.MinValue;
         private string[] _actions = new string[0];
         private RectangleF _interrupteur;
+        private readonly Func<string> _annonceDiagnostic;   // « Ce n'est pas la mémoire : … » (§ 5.12), ou null
 
         public PageAccueil(Func<EtatMemoire> etat, Func<List<GroupeProcessus>> groupes, Func<string> profil,
-            Reglages reglages, Action basculerModeAuto)
+            Reglages reglages, Action basculerModeAuto, Func<string> annonceDiagnostic)
         {
+            _annonceDiagnostic = annonceDiagnostic;
             _etat = etat;
             _groupes = groupes;
             _profil = profil;
@@ -213,7 +215,8 @@ namespace RamWatch
                 Texte(g, "Ce que les applis ont réservé. À 100 %, Windows refuse et une appli peut planter.",
                     petite, Charte.TexteSecond, x + s(18), y + s(81));
                 Ligne(g, police, Charte.Nuit600, "Processeur : " + _processeur + " %", x, y + s(104), s);
-                string cause = e.Cause;
+                // Mémoire en alerte : sa cause. Mémoire au vert mais PC qui rame : ce qui sature à la place.
+                string cause = e.Cause ?? _annonceDiagnostic();
                 if (cause != null) Texte(g, cause, police, e.Niveau >= 2 ? Charte.RougeClair : Charte.AmbreTexte, x, y + s(130));
             }
         }

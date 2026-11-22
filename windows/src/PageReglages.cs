@@ -57,7 +57,7 @@ namespace RamWatch
 
         private float DessinerGeneral(Graphics g, float x, float y, float largeur)
         {
-            RectangleF carte = new RectangleF(x, y, largeur, S(48 + 4 * 56));
+            RectangleF carte = new RectangleF(x, y, largeur, S(48 + 5 * 56));
             Carte(g, carte, "Général");
             float yLigne = carte.Y + S(48);
             bool demarrage = Demarrage.EstActif();
@@ -69,6 +69,10 @@ namespace RamWatch
             yLigne = LigneInterrupteur(g, "efficacite", carte, yLigne, "Mode efficacité",
                 "Pendant un jeu ou une tâche lourde, ralentit les applis endormies en arrière-plan.", _reglages.ModeEfficacite,
                 _basculerEfficacite);
+            yLigne = LigneInterrupteur(g, "carte", carte, yLigne, "Libérer la carte graphique pour jouer",
+                "Au début d'une partie, ComfyUI et Ollama rendent la mémoire de la carte qu'ils gardent au repos.",
+                _reglages.LibererCartePourJouer,
+                delegate { _reglages.LibererCartePourJouer = !_reglages.LibererCartePourJouer; _reglages.Enregistrer(); });
             LigneTheme(g, carte, yLigne);
             return carte.Bottom;
         }
