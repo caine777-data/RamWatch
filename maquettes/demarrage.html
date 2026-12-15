@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<!-- Maquette de la page « Démarrage » (Windows 0.14.0), à valider par Cédric.
+     Couleurs et mesures tirées de CHARTE_GRAPHIQUE.md ; ?theme=clair pour le thème clair.
+     Données d'exemple : rien ici n'est mesuré. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette Démarrage</title>
+<style>
+  :root {
+    --n950:#0F1524; --n900:#141B2D; --n800:#1C2540; --n700:#2A3556; --n600:#34416A;
+    --texte:#EDEFF5; --second:#9AA3B8; --discret:#6B7590;
+    --vert:#1D9E75; --vertTexte:#5DCAA5; --or:#E8C468; --orTexte:#E8C468; --ambre:#EF9F27;
+    --filet:transparent;
+  }
+  body.clair {
+    --n950:#EDE6D6; --n900:#F6F1E6; --n800:#FFFDF8; --n700:#E3D9C5; --n600:#D2C6AE;
+    --texte:#141B2D; --second:#4F5A72; --discret:#4F5A72;
+    --vertTexte:#0B6B4E; --orTexte:#785808; --filet:#E3D9C5;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--n900); color:var(--texte);
+    font-family:"Segoe UI Variable Text","Segoe UI",sans-serif; font-size:10pt; }
+  .fenetre { display:flex; width:1000px; min-height:860px; }
+  .menu { width:190px; background:var(--n950); padding:16px 10px; display:flex; flex-direction:column; gap:2px; }
+  .logo { display:flex; align-items:center; gap:10px; padding:4px 8px 18px; font-weight:600; font-size:11pt; }
+  .logo span.h { width:36px; height:36px; border-radius:50%; background:#2A3556; position:relative; }
+  .logo span.h::before, .logo span.h::after { content:""; position:absolute; top:11px; width:10px; height:10px;
+    border-radius:50%; border:3px solid #1D9E75; }
+  .logo span.h::before { left:5px; } .logo span.h::after { right:5px; border-color:#EF9F27; }
+  .rubrique { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; color:var(--second); position:relative; }
+  .rubrique i { font-family:"Segoe Fluent Icons","Segoe MDL2 Assets"; font-style:normal; font-size:16px; width:18px; }
+  .rubrique.actif { background:var(--n800); color:var(--texte); }
+  .rubrique.actif i { color:var(--or); }
+  .rubrique.actif::before { content:""; position:absolute; left:0; top:6px; bottom:6px; width:3px; border-radius:2px; background:var(--or); }
+  .rubrique.nouveau::after { content:"nouveau"; margin-left:auto; font-size:8pt; color:var(--vertTexte); }
+  .bas { margin-top:auto; }
+  .page { flex:1; padding:24px; display:flex; flex-direction:column; gap:12px; }
+  h1 { font-size:15pt; font-weight:600; margin:0; }
+  .sous { color:var(--second); margin:2px 0 4px; }
+  .carte { background:var(--n800); border-radius:12px; padding:16px; border:1px solid var(--filet); }
+  .carte h2 { font-size:10.5pt; font-weight:600; margin:0 0 12px; display:flex; align-items:baseline; gap:8px; }
+  .carte h2 small { font-weight:400; font-size:9pt; color:var(--second); }
+  .ligne { display:flex; gap:12px; }
+  .chiffre { font-size:20pt; font-weight:600; font-variant-numeric:tabular-nums; }
+  .detail { font-size:9pt; color:var(--second); }
+  .gain { color:var(--orTexte); font-weight:600; }
+  .barres { display:flex; align-items:flex-end; gap:6px; height:64px; margin-left:auto; }
+  .barres div { width:14px; border-radius:3px 3px 0 0; background:var(--n700); }
+  .barres div.der { background:var(--vert); }
+  .legende { display:flex; justify-content:space-between; font-size:8pt; color:var(--second); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-weight:400; font-size:9pt; color:var(--second); padding:0 8px 6px; }
+  th.n, td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  td { padding:8px; border-top:1px solid var(--n700); vertical-align:middle; }
+  tr.survol td { background:var(--n700); }
+  .appli { display:flex; align-items:center; gap:10px; }
+  .ic { width:22px; height:22px; border-radius:5px; flex:none; }
+  .nom { font-weight:600; } .ed { font-size:9pt; color:var(--second); }
+  .eteint .nom, .eteint .n { color:var(--second); }
+  .inter { width:36px; height:20px; border-radius:10px; background:var(--vert); position:relative; display:inline-block; vertical-align:middle; }
+  .inter::after { content:""; position:absolute; top:2px; right:2px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  .inter.off { background:var(--n700); } .inter.off::after { right:auto; left:2px; }
+  .pastille { font-size:8.5pt; padding:2px 8px; border-radius:10px; background:var(--n700); color:var(--vertTexte); white-space:nowrap; }
+  .jauge { width:70px; height:6px; border-radius:3px; background:var(--n700); display:inline-block; vertical-align:middle; margin-right:6px; }
+  .jauge b { display:block; height:100%; border-radius:3px; background:var(--vert); }
+  .jauge b.a { background:var(--ambre); }
+  .bouton { border:1px solid var(--n700); border-radius:8px; padding:4px 12px; font-size:9pt; color:var(--texte); background:transparent; white-space:nowrap; }
+  .pied { font-size:9pt; color:var(--second); margin-top:10px; display:flex; justify-content:space-between; }
+  .note { position:absolute; }
+</style>
+</head>
+<body>
+<script>if (location.search.indexOf("clair") >= 0) document.body.className = "clair";</script>
+<div class="fenetre">
+  <nav class="menu">
+    <div class="logo"><span class="h"></span>RamWatch</div>
+    <div class="rubrique"><i>&#xE80F;</i>Accueil</div>
+    <div class="rubrique"><i>&#xE71D;</i>Applis</div>
+    <div class="rubrique"><i>&#xE950;</i>Processeur</div>
+    <div class="rubrique actif nouveau"><i>&#xE7E8;</i>Démarrage</div>
+    <div class="rubrique"><i>&#xE9D2;</i>Bilan</div>
+    <div class="rubrique"><i>&#xE82F;</i>Conseils</div>
+    <div class="rubrique"><i>&#xE7C3;</i>Journal</div>
+    <div class="bas">
+      <div class="rubrique"><i>&#xE713;</i>Réglages</div>
+      <div class="rubrique"><i>&#xE946;</i>À propos</div>
+    </div>
+  </nav>
+
+  <main class="page">
+    <div>
+      <h1>Démarrage</h1>
+      <div class="sous">Ce qui se lance avec Windows, et ce que cela vous coûte à chaque ouverture de session.</div>
+    </div>
+
+    <!-- 1. Le dernier démarrage : un chiffre, une tendance, le gain constaté -->
+    <section class="carte">
+      <h2>Votre dernier démarrage <small>ce matin à 8 h 12</small></h2>
+      <div class="ligne" style="align-items:center">
+        <div>
+          <div class="chiffre">48 s</div>
+          <div class="detail">jusqu'à un PC utilisable (processeur et disque au calme)</div>
+          <div class="detail" style="margin-top:8px">Moyenne des 10 derniers : 57 s</div>
+          <div style="margin-top:8px"><span class="gain">14 s et 610 Mo gagnés</span>
+            <span class="detail">depuis que Razer Synapse ne démarre plus</span></div>
+        </div>
+        <div style="margin-left:auto; width:250px">
+          <div class="barres">
+            <div style="height:58px"></div><div style="height:62px"></div><div style="height:55px"></div>
+            <div style="height:64px"></div><div style="height:60px"></div><div style="height:59px"></div>
+            <div style="height:44px"></div><div style="height:46px"></div><div style="height:41px"></div>
+            <div class="der" style="height:43px"></div>
+          </div>
+          <div class="legende"><span>il y a 10 démarrages</span><span>ce matin</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Ce qui démarre : coût mesuré pendant les 2 premières minutes, interrupteur réversible -->
+    <section class="carte">
+      <h2>Ce qui démarre avec Windows <small>1,2 Go de mémoire au total, mesurés ce matin</small></h2>
+      <table>
+        <tr><th>Appli</th><th class="n">Mémoire</th><th>Processeur (2 premières min)</th><th class="n">Au démarrage</th></tr>
+        <tr class="survol"><td><div class="appli"><span class="ic" style="background:#2E8B3E"></span><div><div class="nom">Microsoft Lists</div><div class="ed">Microsoft</div></div></div></td>
+          <td class="n">410 Mo</td><td><span class="jauge"><b class="a" style="width:62%"></b></span><span class="detail">élevé</span></td><td class="n"><span class="inter"></span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#2C7BE5"></span><div><div class="nom">OneDrive</div><div class="ed">Microsoft</div></div></div></td>
+          <td class="n">280 Mo</td><td><span class="jauge"><b style="width:30%"></b></span><span class="detail">moyen</span></td><td class="n"><span class="inter"></span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#5865F2"></span><div><div class="nom">Discord</div><div class="ed">Discord Inc.</div></div></div></td>
+          <td class="n">230 Mo</td><td><span class="jauge"><b style="width:24%"></b></span><span class="detail">moyen</span></td><td class="n"><span class="inter"></span></td></tr>
+        <tr class="eteint"><td><div class="appli"><span class="ic" style="background:#44D62C"></span><div><div class="nom">Razer Synapse</div><div class="ed">désactivé le 12/12, 610 Mo rendus</div></div></div></td>
+          <td class="n">–</td><td><span class="detail">ne démarre plus</span></td><td class="n"><span class="inter off"></span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#00A88E"></span><div><div class="nom">Kaspersky</div><div class="ed">Kaspersky</div></div></div></td>
+          <td class="n">190 Mo</td><td><span class="jauge"><b style="width:12%"></b></span><span class="detail">faible</span></td><td class="n"><span class="pastille">protégé</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#76B900"></span><div><div class="nom">NVIDIA</div><div class="ed">pilote de la carte graphique</div></div></div></td>
+          <td class="n">90 Mo</td><td><span class="jauge"><b style="width:6%"></b></span><span class="detail">faible</span></td><td class="n"><span class="pastille">protégé</span></td></tr>
+      </table>
+      <div class="pied"><span>Désactiver ne désinstalle rien : l'appli reste là, elle ne s'ouvre plus toute seule. Réversible ici ou dans les Paramètres de Windows.</span></div>
+    </section>
+
+    <!-- 3. Applis dormantes : jamais vues depuis 90 jours, ni par Windows ni par RamWatch -->
+    <section class="carte">
+      <h2>Applis que vous n'ouvrez plus <small>aucune ouverture depuis 90 jours</small></h2>
+      <table>
+        <tr><th>Appli</th><th>Dernière ouverture</th><th class="n">Sur le disque</th><th></th></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#E4405F"></span><div class="nom">Zoom Workplace</div></div></td>
+          <td class="detail">il y a 7 mois</td><td class="n">412 Mo</td><td class="n"><span class="bouton">Désinstaller…</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#6B7590"></span><div class="nom">Epic Games Launcher</div></div></td>
+          <td class="detail">il y a 5 mois</td><td class="n">1,8 Go</td><td class="n"><span class="bouton">Désinstaller…</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#F4B400"></span><div class="nom">Blender 3.6</div></div></td>
+          <td class="detail">jamais depuis l'installation</td><td class="n">980 Mo</td><td class="n"><span class="bouton">Désinstaller…</span></td></tr>
+      </table>
+      <div class="pied"><span>« Désinstaller… » ouvre la page de l'appli dans les Paramètres de Windows. RamWatch ne supprime rien lui-même.</span></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

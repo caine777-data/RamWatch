@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- Maquette Mac 0.9.0 : page « Démarrage », à valider par Cédric. Pendant Mac de demarrage.html.
+     Couleurs de CHARTE_GRAPHIQUE.md ; ?theme=clair pour le thème clair. Données d'exemple : rien n'est mesuré. -->
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette Mac Démarrage</title>
+<link rel="stylesheet" href="mac-commun.css"></head>
+<body>
+<script>if (location.search.indexOf("clair") >= 0) document.body.className = "clair";</script>
+<div class="fenetre">
+  <nav class="menu">
+    <div class="feux"><span style="background:#FF5F57"></span><span style="background:#FEBC2E"></span><span style="background:#28C840"></span></div>
+    <div class="logo"><span class="h"></span>RamWatch</div>
+    <div class="rubrique"><i>&#xE80F;</i>Accueil</div>
+    <div class="rubrique"><i>&#xE71D;</i>Applis</div>
+    <div class="rubrique"><i>&#xE950;</i>Processeur</div>
+    <div class="rubrique actif nouveau"><i>&#xE7E8;</i>Démarrage</div>
+    <div class="rubrique "><i>&#xEDA2;</i>Disque</div>
+    <div class="rubrique"><i>&#xE9D2;</i>Bilan</div>
+    <div class="rubrique"><i>&#xE82F;</i>Conseils</div>
+    <div class="rubrique"><i>&#xE7C3;</i>Journal</div>
+    <div class="bas">
+      <div class="rubrique"><i>&#xE713;</i>Réglages</div>
+      <div class="rubrique"><i>&#xE946;</i>À propos</div>
+    </div>
+  </nav>
+  <main class="page">
+    <div>
+      <h1>Démarrage</h1>
+      <div class="sous">Ce qui se lance avec votre session, et ce que cela vous coûte à chaque connexion.</div>
+    </div>
+
+    <!-- 1. Identique à Windows : ouverture de session (lancement du Finder) jusqu'au Mac au calme -->
+    <section class="carte">
+      <h2>Votre dernier démarrage <small>ce matin à 8 h 12</small></h2>
+      <div class="ligne" style="align-items:center">
+        <div>
+          <div class="chiffre">31 s</div>
+          <div class="detail">jusqu'à un Mac utilisable (processeur et disque au calme)</div>
+          <div class="detail" style="margin-top:8px">Moyenne des 10 derniers : 38 s</div>
+          <div style="margin-top:8px"><span class="gain">9 s et 420 Mo gagnés</span>
+            <span class="detail">depuis que Logi Options+ ne démarre plus</span></div>
+        </div>
+        <div style="margin-left:auto; width:250px">
+          <div class="barres">
+            <div style="height:50px"></div><div style="height:58px"></div><div style="height:52px"></div>
+            <div style="height:64px"></div><div style="height:55px"></div><div style="height:57px"></div>
+            <div style="height:42px"></div><div style="height:44px"></div><div style="height:39px"></div>
+            <div class="der" style="height:41px"></div>
+          </div>
+          <div class="legende"><span>il y a 10 démarrages</span><span>ce matin</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Trois sortes d'entrées, trois traitements :
+         - agents de l'utilisateur (~/Library/LaunchAgents) : interrupteur réversible (launchctl disable) ;
+         - éléments d'ouverture : macOS ne les laisse pas lire ; RamWatch montre les applis qu'il a vues
+           s'ouvrir dans la première minute de la session, et renvoie aux Réglages ;
+         - agents installés pour tous (/Library/LaunchAgents) : Réglages aussi (droits d'administrateur). -->
+    <section class="carte">
+      <h2>Ce qui s'ouvre avec votre session <small>1,1 Go de mémoire au total, mesurés ce matin</small>
+        <span class="bouton">Réglages d'ouverture…</span></h2>
+      <table>
+        <tr><th>Appli</th><th class="n">Mémoire</th><th>Processeur (2 premières min)</th><th class="n">Au démarrage</th></tr>
+        <tr class="survol"><td><div class="appli"><span class="ic" style="background:#2C7BE5"></span><div><div class="nom">Microsoft OneDrive</div><div class="ed">élément d'ouverture</div></div></div></td>
+          <td class="n">280 Mo</td><td><span class="jauge"><b class="a" style="width:58%"></b></span><span class="detail">élevé</span></td><td class="n"><span class="pastille">Réglages</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#5865F2"></span><div><div class="nom">Discord</div><div class="ed">élément d'ouverture</div></div></div></td>
+          <td class="n">230 Mo</td><td><span class="jauge"><b style="width:24%"></b></span><span class="detail">moyen</span></td><td class="n"><span class="pastille">Réglages</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#DA1F26"></span><div><div class="nom">Adobe Creative Cloud</div><div class="ed">agent installé pour tous les comptes</div></div></div></td>
+          <td class="n">310 Mo</td><td><span class="jauge"><b style="width:30%"></b></span><span class="detail">moyen</span></td><td class="n"><span class="pastille">Réglages</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#4285F4"></span><div><div class="nom">Google Updater</div><div class="ed">agent de votre session</div></div></div></td>
+          <td class="n">40 Mo</td><td><span class="jauge"><b style="width:8%"></b></span><span class="detail">faible</span></td><td class="n"><span class="inter"></span></td></tr>
+        <tr class="eteint"><td><div class="appli"><span class="ic" style="background:#6B7590"></span><div><div class="nom">Logi Options+</div><div class="ed">désactivé le 12/12, 420 Mo rendus</div></div></div></td>
+          <td class="n">–</td><td><span class="detail">ne démarre plus</span></td><td class="n"><span class="inter off"></span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#00A88E"></span><div><div class="nom">Kaspersky</div><div class="ed">sécurité</div></div></div></td>
+          <td class="n">190 Mo</td><td><span class="jauge"><b style="width:12%"></b></span><span class="detail">faible</span></td><td class="n"><span class="pastille">protégé</span></td></tr>
+      </table>
+      <div class="pied">Désactiver ne supprime rien : macOS ne lance plus l'agent à la connexion, l'appli reste là. Réversible ici.
+        Les éléments d'ouverture et les agents installés pour tous se règlent dans Réglages Système &gt; Général &gt; Ouverture.</div>
+    </section>
+
+    <!-- 3. Dernière ouverture lue par Spotlight, recoupée avec ce que RamWatch voit tourner ;
+         rien avant 90 jours d'observation, comme sur Windows. Sur Mac, on désinstalle en glissant
+         l'appli dans la corbeille : RamWatch la montre dans le Finder et n'y touche pas. -->
+    <section class="carte">
+      <h2>Applis que vous n'ouvrez plus <small>aucune ouverture depuis 90 jours</small></h2>
+      <table>
+        <tr><th>Appli</th><th>Dernière ouverture</th><th class="n">Sur le disque</th><th></th></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#2D8CFF"></span><div class="nom">zoom.us</div></div></td>
+          <td class="detail">il y a 7 mois</td><td class="n">412 Mo</td><td class="n"><span class="bouton">Montrer dans le Finder</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#F4B400"></span><div class="nom">Blender</div></div></td>
+          <td class="detail">il y a 5 mois</td><td class="n">1,2 Go</td><td class="n"><span class="bouton">Montrer dans le Finder</span></td></tr>
+        <tr><td><div class="appli"><span class="ic" style="background:#6B7590"></span><div class="nom">GarageBand</div></div></td>
+          <td class="detail">aucune ouverture relevée</td><td class="n">2,1 Go</td><td class="n"><span class="bouton">Montrer dans le Finder</span></td></tr>
+      </table>
+      <div class="pied">« Montrer dans le Finder » sélectionne l'appli : glissez-la dans la corbeille si vous n'en voulez plus. RamWatch ne supprime rien lui-même.</div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
