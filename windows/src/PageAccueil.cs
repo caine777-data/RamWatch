@@ -40,10 +40,15 @@ namespace RamWatch
         private string[] _actions = new string[0];
         private RectangleF _interrupteur;
         private readonly Func<string> _annonceDiagnostic;   // « Ce n'est pas la mémoire : … » (§ 5.12), ou null
+        private readonly Action _ouvrirDisque;              // la pastille d'alerte mène à la page Disque (§ 5.15)
+        private string _alerteDisque;                       // « C: presque plein · 18 Go libres », ou null
+        private RectangleF _pastilleDisque;
+        private DateTime _relectureDisque = DateTime.MinValue;
 
         public PageAccueil(Func<EtatMemoire> etat, Func<List<GroupeProcessus>> groupes, Func<string> profil,
-            Reglages reglages, Action basculerModeAuto, Func<string> annonceDiagnostic)
+            Reglages reglages, Action basculerModeAuto, Func<string> annonceDiagnostic, Action ouvrirDisque)
         {
+            _ouvrirDisque = ouvrirDisque;
             _annonceDiagnostic = annonceDiagnostic;
             _etat = etat;
             _groupes = groupes;
@@ -66,6 +71,7 @@ namespace RamWatch
             _ciblePaupieres = _reglages.ModeAuto ? 0 : 1;   // endormi quand le mode automatique est coupé
             MesurerProcesseur();
             LireGains();
+            LireDisques();
             _actions = Journal.DernieresLignes(NB_ACTIONS);
             _cibleEclat = DateTime.Now < _contentJusqua ? 1 : 0;
             return Animer();
@@ -120,6 +126,21 @@ namespace RamWatch
             _temporaire = gains.Where(x => !x.Durable).Sum(x => x.Octets);
         }
 
+        // Un disque sous le seuil (10 % ou 20 Go) : une pastille ambre dans l'en-tête. Relu chaque
+        // minute : la place libre ne fond pas à la seconde, et l'Accueil s'actualise chaque seconde.
+        private void LireDisques()
+        {
+            if (DateTime.Now < _relectureDisque) return;
+            _relectureDisque = DateTime.Now.AddMinutes(1);
+            _alerteDisque = null;
+            foreach (System.IO.DriveInfo d in VeilleurDisque.DisquesFixes())
+                if (VeilleurDisque.SousLeSeuil(d.AvailableFreeSpace, d.TotalSize))
+                {
+                    _alerteDisque = d.Name.TrimEnd('\\') + " presque plein · " + Format.Taille(d.AvailableFreeSpace) + " libres";
+                    break;
+                }
+        }
+
         /// <summary>La fenêtre s'ouvre sur l'Accueil : les jauges repartent de zéro et se remplissent.</summary>
         public void Rejouer()
         {
@@ -128,7 +149,7 @@ namespace RamWatch
             _droite = 0;
         }
 
-        public bool EstCliquable(Point p) { return _interrupteur.Contains(p); }
+        public bool EstCliquable(Point p) { return _interrupteur.Contains(p) || (_alerteDisque != null && _pastilleDisque.Contains(p)); }
 
         public bool Survoler(Point p) { return false; }  // rien ne change d'aspect au survol ici
 
@@ -149,6 +170,7 @@ namespace RamWatch
         /// <summary>Clic dans la page ; vrai s'il a changé quelque chose.</summary>
         public bool Clic(Point p)
         {
+            if (_alerteDisque != null && _pastilleDisque.Contains(p)) { _ouvrirDisque(); return true; }
             if (!_interrupteur.Contains(p)) return false;
             _focusInterrupteur = false;
             _basculerModeAuto();
@@ -201,6 +223,13 @@ namespace RamWatch
                 RectangleF pastille = new RectangleF(apresTitre, y + s(4), t.Width + s(16), s(22));
                 Dessin.Remplir(g, Charte.Nuit700, pastille, s(11));
                 Texte(g, profil, petite, Charte.VertClair, pastille.X + s(8), pastille.Y + s(4));
+                if (_alerteDisque != null)
+                {
+                    Size a = TextRenderer.MeasureText(_alerteDisque, petite);
+                    _pastilleDisque = new RectangleF(pastille.Right + s(8), y + s(4), a.Width + s(16), s(22));
+                    Dessin.Remplir(g, Charte.Nuit700, _pastilleDisque, s(11));
+                    Texte(g, _alerteDisque, petite, Charte.AmbreTexte, _pastilleDisque.X + s(8), _pastilleDisque.Y + s(4));
+                }
             }
 
             // Interrupteur du mode automatique, à droite ; tout le libellé est cliquable.

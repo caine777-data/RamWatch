@@ -10,7 +10,10 @@ que l'appli construite démarre) ; --panneau ouvre le panneau dès le lancement.
 """
 
 import logging
+import os
 import sys
+import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -20,7 +23,7 @@ from AppKit import (
 )
 from Foundation import NSObject, NSTimer
 
-from . import VERSION, actions, demarrage, historique, horloge, journal, resume, sondes, systeme
+from . import VERSION, actions, demarrage, historique, horloge, journal, resume, sondes, suivi_demarrage, systeme, veilleur_disque
 from . import format as fmt
 from .anticipation import Anticipation
 from .arbitre import Arbitre, Branchements
@@ -38,6 +41,8 @@ from .page_accueil import PageAccueil
 from .page_applis import PageApplis
 from .page_bilan import PageBilan
 from .page_conseils import PageConseils
+from .page_demarrage import PageDemarrage
+from .page_disque import PageDisque
 from .page_journal import PageJournal
 from .page_processeur import PageProcesseur
 from .page_reglages import PageReglages
@@ -47,7 +52,9 @@ from .panneau import ControleurPanneau
 from .pilotes import GestionPilotes
 from .reglages import Reglages
 from .sondes_systeme import SondesSysteme
+from .suivi_demarrage import SuiviDemarrage
 from .systeme import LecteurProcessus, ProcesseurTotal, lire_etat
+from .veilleur_disque import VeilleurDisque
 
 RELEVE_S = 5.0
 LONGUEUR_ICONE = -2.0         # NSSquareStatusItemLength
@@ -87,6 +94,9 @@ class Controleur(NSObject):
             reglages=self.reglages, processeur=self.processeur, arbitre=self.arbitre, suivi=self.panneau.suivi,
             fermer=self.panneau.fermer, forcer=self.panneau.forcer, redemarrer=self.arbitre.redemarrer,
             basculer_mode_auto=self.basculer_mode_auto, ouvrir_journal=ouvrir_journal, icone=self.panneau.icone)
+        self.suivi_demarrage = creer_suivi_demarrage()
+        self.donnees.suivi_demarrage = self.suivi_demarrage
+        self.veilleur_disque = VeilleurDisque(autorise=lambda: self.reglages.page_disque_vue)
         self.fenetre = None   # grande fenêtre, créée à la première ouverture : rien ne la dessine avant
         return self
 
@@ -115,6 +125,9 @@ class Controleur(NSObject):
         bouton.setAction_("clicIcone:")
         bouton.sendActionOn_(ACTIONS_ICONE)
         self.releve_(None)
+        # Le veilleur du disque a son propre fil : parcourir le dossier personnel prend des minutes,
+        # et ne doit ni figer l'icône ni retarder le relevé de la mémoire.
+        threading.Thread(target=self.boucle_disque, name="veilleur-disque", daemon=True).start()
         NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(RELEVE_S, self, "releve:", None, True)
         if "--panneau" in sys.argv:
             self.panneau.montrer(bouton)
@@ -154,8 +167,10 @@ class Controleur(NSObject):
         self.arbitre.surveiller(self.etat, self.groupes)
         self.mode_jeu.suivre(self.groupes)
         # Le diagnostic est enregistré avant l'historique : mesurer résume la minute écoulée.
-        self.causes.enregistrer(self.sondes_systeme.relever(self.processeur.total, self.groupes),
-                                self.etat.niveau(self.reglages.seuils))
+        mesure = self.sondes_systeme.relever(self.processeur.total, self.groupes)
+        self.causes.enregistrer(mesure, self.etat.niveau(self.reglages.seuils))
+        if self.suivi_demarrage is not None:
+            self.suivi_demarrage.relever(self.processeur.total, mesure.disque, self.groupes, True)
         historique.mesurer(self.etat, self.groupes, self.processeur.moyenne_depuis_dernier_appel(), self.causes)
         if horloge.maintenant().date() != self._jour_resume:  # minuit passé : la veille est complète
             self._jour_resume = horloge.maintenant().date()
@@ -169,6 +184,19 @@ class Controleur(NSObject):
                            f"swap {fmt.go(self.etat.swap_utilise_octets)}")
         self.panneau.mettre_a_jour(self.etat, plus_grosses(self.groupes), niveau)
         self.donnees.etat, self.donnees.niveau, self.donnees.groupes = self.etat, niveau, self.groupes
+
+    @objc.python_method
+    def boucle_disque(self) -> None:
+        """Fil du veilleur du disque, en arrière-plan de macOS (le pendant du mode arrière-plan de Windows)."""
+        passer_fil_en_arriere_plan()
+        while True:
+            try:
+                jeu = self.arbitre.profil == "Jeu"
+                self.veilleur_disque.relever(self.processeur.total, jeu)
+                self.donnees.alerte_disque = veilleur_disque.alerte_accueil(veilleur_disque.disques_internes())
+            except Exception:
+                log.exception("veilleur du disque")
+            time.sleep(RELEVE_S)
 
     @objc.python_method
     def basculer_mode_auto(self) -> None:
@@ -316,11 +344,31 @@ def creer_arbitre(reglages: Reglages, avis: Avis, premier_plan) -> Arbitre:
                    efficacite, DetecteurEmballes(premier_plan), DetecteurFuites())
 
 
+def creer_suivi_demarrage() -> SuiviDemarrage | None:
+    """Le suivi du démarrage, l'ouverture de session lue sur la date de naissance du Finder.
+    Une lecture impossible ne doit pas empêcher RamWatch de démarrer : la page le dira."""
+    try:
+        return SuiviDemarrage(suivi_demarrage.ouverture_de_session(suivi_demarrage.lire_processus_utilisateur()))
+    except Exception:
+        log.exception("suivi du démarrage impossible")
+        return None
+
+
+def passer_fil_en_arriere_plan() -> None:
+    """Range le fil courant en arrière-plan de macOS (PRIO_DARWIN_THREAD, PRIO_DARWIN_BG) : processeur
+    et disque au plus bas, comme taskpolicy -b. Refusé ou hors macOS : on continue à priorité normale."""
+    try:
+        os.setpriority(3, 0, 0x1000)
+    except (OSError, AttributeError):
+        pass
+
+
 def creer_fenetre(donnees: Donnees, annonce_diagnostic: Callable[[], str | None] = lambda: None) -> FenetrePrincipale:
-    """La grande fenêtre et ses sept pages (0.4). annonce_diagnostic alimente l'Accueil (§ 5.12)."""
+    """La grande fenêtre et ses neuf pages (0.4, Démarrage et Disque en 0.9). annonce_diagnostic alimente l'Accueil (§ 5.12)."""
     conseils = PageConseils(donnees)
     pages = {
         "Accueil": PageAccueil(donnees, annonce_diagnostic), "Applis": PageApplis(donnees), "Processeur": PageProcesseur(donnees),
+        "Démarrage": PageDemarrage(donnees), "Disque": PageDisque(donnees),
         "Bilan": PageBilan(donnees), "Conseils": conseils, "Journal": PageJournal(donnees),
         "Réglages": PageReglages(donnees),
     }

@@ -141,6 +141,16 @@ class Reglages:
         self._donnees["LancementSessionPropose"] = True
         self.enregistrer()
 
+    @property
+    def page_disque_vue(self) -> bool:
+        """Vrai une fois la page Disque ouverte : le parcours du dossier personnel attend ce moment."""
+        return bool(self._donnees.get("PageDisqueVue"))
+
+    def noter_page_disque_vue(self) -> None:
+        if not self.page_disque_vue:
+            self._donnees["PageDisqueVue"] = True
+            self.enregistrer()
+
     # --- Listes « jamais » et « sacrifiable » ------------------------------------
 
     @property

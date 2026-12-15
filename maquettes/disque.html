@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<!-- Maquette de la page « Disque » (Windows 0.15.0), à valider par Cédric.
+     Couleurs et mesures tirées de CHARTE_GRAPHIQUE.md ; ?clair pour le thème clair.
+     Données d'exemple : rien ici n'est mesuré. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette Disque</title>
+<style>
+  :root {
+    --n950:#0F1524; --n900:#141B2D; --n800:#1C2540; --n700:#2A3556; --n600:#34416A;
+    --texte:#EDEFF5; --second:#9AA3B8; --discret:#6B7590;
+    --vert:#1D9E75; --vertTexte:#5DCAA5; --or:#E8C468; --orTexte:#E8C468; --ambre:#EF9F27;
+    --filet:transparent;
+  }
+  body.clair {
+    --n950:#EDE6D6; --n900:#F6F1E6; --n800:#FFFDF8; --n700:#E3D9C5; --n600:#D2C6AE;
+    --texte:#141B2D; --second:#4F5A72; --discret:#4F5A72;
+    --vertTexte:#0B6B4E; --orTexte:#785808; --filet:#E3D9C5;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--n900); color:var(--texte);
+    font-family:"Segoe UI Variable Text","Segoe UI",sans-serif; font-size:10pt; }
+  .fenetre { display:flex; width:1000px; min-height:860px; }
+  .menu { width:190px; background:var(--n950); padding:16px 10px; display:flex; flex-direction:column; gap:2px; }
+  .logo { display:flex; align-items:center; gap:10px; padding:4px 8px 18px; font-weight:600; font-size:11pt; }
+  .logo span.h { width:36px; height:36px; border-radius:50%; background:#2A3556; position:relative; }
+  .logo span.h::before, .logo span.h::after { content:""; position:absolute; top:11px; width:10px; height:10px;
+    border-radius:50%; border:3px solid #1D9E75; }
+  .logo span.h::before { left:5px; } .logo span.h::after { right:5px; border-color:#EF9F27; }
+  .rubrique { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; color:var(--second); position:relative; }
+  .rubrique i { font-family:"Segoe Fluent Icons","Segoe MDL2 Assets"; font-style:normal; font-size:16px; width:18px; }
+  .rubrique.actif { background:var(--n800); color:var(--texte); }
+  .rubrique.actif i { color:var(--or); }
+  .rubrique.actif::before { content:""; position:absolute; left:0; top:6px; bottom:6px; width:3px; border-radius:2px; background:var(--or); }
+  .rubrique.nouveau::after { content:"nouveau"; margin-left:auto; font-size:8pt; color:var(--vertTexte); }
+  .bas { margin-top:auto; }
+  .page { flex:1; padding:24px; display:flex; flex-direction:column; gap:12px; }
+  h1 { font-size:15pt; font-weight:600; margin:0; }
+  .sous { color:var(--second); margin:2px 0 4px; }
+  .carte { background:var(--n800); border-radius:12px; padding:16px; border:1px solid var(--filet); }
+  .carte h2 { font-size:10.5pt; font-weight:600; margin:0 0 12px; display:flex; align-items:baseline; gap:8px; }
+  .carte h2 small { font-weight:400; font-size:9pt; color:var(--second); }
+  .ligne { display:flex; gap:12px; }
+  .chiffre { font-size:20pt; font-weight:600; font-variant-numeric:tabular-nums; }
+  .detail { font-size:9pt; color:var(--second); }
+  .gain { color:var(--orTexte); font-weight:600; }
+  .barres { display:flex; align-items:flex-end; gap:6px; height:64px; margin-left:auto; }
+  .barres div { width:14px; border-radius:3px 3px 0 0; background:var(--n700); }
+  .barres div.der { background:var(--vert); }
+  .legende { display:flex; justify-content:space-between; font-size:8pt; color:var(--second); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-weight:400; font-size:9pt; color:var(--second); padding:0 8px 6px; }
+  th.n, td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  td { padding:8px; border-top:1px solid var(--n700); vertical-align:middle; }
+  tr.survol td { background:var(--n700); }
+  .appli { display:flex; align-items:center; gap:10px; }
+  .ic { width:22px; height:22px; border-radius:5px; flex:none; }
+  .nom { font-weight:600; } .ed { font-size:9pt; color:var(--second); }
+  .eteint .nom, .eteint .n { color:var(--second); }
+  .inter { width:36px; height:20px; border-radius:10px; background:var(--vert); position:relative; display:inline-block; vertical-align:middle; }
+  .inter::after { content:""; position:absolute; top:2px; right:2px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  .inter.off { background:var(--n700); } .inter.off::after { right:auto; left:2px; }
+  .pastille { font-size:8.5pt; padding:2px 8px; border-radius:10px; background:var(--n700); color:var(--vertTexte); white-space:nowrap; }
+  .jauge { width:70px; height:6px; border-radius:3px; background:var(--n700); display:inline-block; vertical-align:middle; margin-right:6px; }
+  .jauge b { display:block; height:100%; border-radius:3px; background:var(--vert); }
+  .jauge b.a { background:var(--ambre); }
+  .bouton { border:1px solid var(--n700); border-radius:8px; padding:4px 12px; font-size:9pt; color:var(--texte); background:transparent; white-space:nowrap; }
+  .pied { font-size:9pt; color:var(--second); margin-top:10px; display:flex; justify-content:space-between; }
+  .note { position:absolute; }
+  .rouge { --r:#E24B4A; }
+  .disque { display:flex; align-items:center; gap:16px; padding:10px 0; border-top:1px solid var(--n700); }
+  .disque:first-of-type { border-top:none; padding-top:0; }
+  .lettre { width:150px; }
+  .remplissage { flex:1; }
+  .barre { height:10px; border-radius:5px; background:var(--n700); overflow:hidden; }
+  .barre b { display:block; height:100%; background:var(--vert); border-radius:5px; }
+  .barre b.a { background:var(--ambre); }
+  .alerte { color:#EF9F27; font-weight:600; }
+  body.clair .alerte { color:#8A5600; }
+  svg.courbe { width:150px; height:36px; flex:none; }
+  .plus { color:var(--orTexte); font-weight:600; }
+  .lien { color:var(--vertTexte); font-size:9pt; white-space:nowrap; }
+  .bouton.plein { background:var(--vert); border-color:var(--vert); color:#fff; }
+</style>
+</head>
+<body>
+<script>if (location.search.indexOf("clair") >= 0) document.body.className = "clair";</script>
+<div class="fenetre">
+  <nav class="menu">
+    <div class="logo"><span class="h"></span>RamWatch</div>
+    <div class="rubrique"><i>&#xE80F;</i>Accueil</div>
+    <div class="rubrique"><i>&#xE71D;</i>Applis</div>
+    <div class="rubrique"><i>&#xE950;</i>Processeur</div>
+    <div class="rubrique"><i>&#xE7E8;</i>Démarrage</div>
+    <div class="rubrique actif nouveau"><i>&#xEDA2;</i>Disque</div>
+    <div class="rubrique"><i>&#xE9D2;</i>Bilan</div>
+    <div class="rubrique"><i>&#xE82F;</i>Conseils</div>
+    <div class="rubrique"><i>&#xE7C3;</i>Journal</div>
+    <div class="bas">
+      <div class="rubrique"><i>&#xE713;</i>Réglages</div>
+      <div class="rubrique"><i>&#xE946;</i>À propos</div>
+    </div>
+  </nav>
+
+  <main class="page">
+    <div>
+      <h1>Disque</h1>
+      <div class="sous">Ce qui occupe vos disques, ce qui a grossi, et ce qui peut partir sans risque.</div>
+    </div>
+
+    <!-- 1. Les disques : jauge, courbe 30 jours, alerte seulement sous 10 % ou 20 Go -->
+    <section class="carte">
+      <h2>Vos disques <small>espace libre sur 30 jours</small></h2>
+      <div class="disque">
+        <div class="lettre"><div class="nom">C: Windows</div><div class="ed">953 Go</div></div>
+        <div class="remplissage">
+          <div class="barre"><b class="a" style="width:94%"></b></div>
+          <div class="detail" style="margin-top:6px"><span class="alerte">18 Go libres</span> · plein dans environ 9 jours à ce rythme</div>
+        </div>
+        <svg class="courbe" viewBox="0 0 150 36"><polyline fill="none" stroke="#EF9F27" stroke-width="2" points="0,6 20,8 40,9 60,12 80,15 100,19 120,24 150,30"/></svg>
+      </div>
+      <div class="disque">
+        <div class="lettre"><div class="nom">D: Données</div><div class="ed">1,8 To</div></div>
+        <div class="remplissage">
+          <div class="barre"><b style="width:52%"></b></div>
+          <div class="detail" style="margin-top:6px">870 Go libres · stable</div>
+        </div>
+        <svg class="courbe" viewBox="0 0 150 36"><polyline fill="none" stroke="#1D9E75" stroke-width="2" points="0,14 20,14 40,15 60,14 80,15 100,15 120,16 150,16"/></svg>
+      </div>
+    </section>
+
+    <!-- 2. Ce qui a grossi : parcours d'un jour au calme, comparé à celui d'il y a 7 jours -->
+    <section class="carte">
+      <h2>Ce qui a grossi cette semaine <small>relevé chaque jour, quand le PC est au calme</small></h2>
+      <table>
+        <tr><th>Dossier</th><th class="n">Aujourd'hui</th><th class="n">En 7 jours</th><th></th></tr>
+        <tr class="survol"><td><div class="nom">Vidéos\Montages</div><div class="ed">C:\Users\…\Videos\Montages</div></td>
+          <td class="n">64 Go</td><td class="n plus">+ 21 Go</td><td class="n"><span class="lien">Ouvrir</span></td></tr>
+        <tr><td><div class="nom">Téléchargements</div><div class="ed">C:\Users\…\Downloads</div></td>
+          <td class="n">112 Go</td><td class="n plus">+ 9,4 Go</td><td class="n"><span class="lien">Ouvrir</span></td></tr>
+        <tr><td><div class="nom">Docker</div><div class="ed">disque virtuel de Docker Desktop</div></td>
+          <td class="n">38 Go</td><td class="n plus">+ 4,1 Go</td><td class="n"><span class="lien">Ouvrir</span></td></tr>
+        <tr><td><div class="nom">Fichiers temporaires</div><div class="ed">C:\Users\…\AppData\Local\Temp</div></td>
+          <td class="n">6,2 Go</td><td class="n plus">+ 2,8 Go</td><td class="n"><span class="lien">Ouvrir</span></td></tr>
+      </table>
+    </section>
+
+    <!-- 3. Ce qui peut partir : RamWatch ne supprime que corbeille et temporaires anciens -->
+    <section class="carte">
+      <h2>Ce qui peut partir sans risque <small>11,8 Go à récupérer</small></h2>
+      <table>
+        <tr><td><div class="nom">Corbeille</div><div class="ed">Fichiers déjà supprimés, gardés au cas où.</div></td>
+          <td class="n">3,1 Go</td><td class="n"><span class="bouton plein">Vider…</span></td></tr>
+        <tr><td><div class="nom">Fichiers temporaires anciens</div><div class="ed">Laissés par des installations et des applis, plus de 7 jours.</div></td>
+          <td class="n">4,6 Go</td><td class="n"><span class="bouton plein">Supprimer…</span></td></tr>
+        <tr><td><div class="nom">Cache de pip</div><div class="ed">Paquets Python déjà installés ; retéléchargés si besoin.</div></td>
+          <td class="n">2,4 Go</td><td class="n"><span class="bouton">Vider avec pip</span></td></tr>
+        <tr><td><div class="nom">Cache de npm</div><div class="ed">Paquets JavaScript déjà installés ; retéléchargés si besoin.</div></td>
+          <td class="n">1,7 Go</td><td class="n"><span class="bouton">Vider avec npm</span></td></tr>
+        <tr><td><div class="nom">Anciennes mises à jour de Windows</div><div class="ed">Windows les nettoie lui-même depuis ses Paramètres.</div></td>
+          <td class="n detail">à voir</td><td class="n"><span class="bouton">Paramètres…</span></td></tr>
+        <tr><td><div class="nom">Téléchargements de plus de 90 jours</div><div class="ed">À trier vous-même : RamWatch ne touche pas à vos fichiers.</div></td>
+          <td class="n">41 Go</td><td class="n"><span class="bouton">Ouvrir le dossier</span></td></tr>
+      </table>
+      <div class="pied"><span>RamWatch ne supprime lui-même que la corbeille et les temporaires anciens, après votre accord. Le reste passe par l'outil concerné ou par vous.</span></div>
+      <div style="margin-top:8px"><span class="gain">6,2 Go récupérés ce mois-ci</span> <span class="detail">mesurés avant et après chaque ménage</span></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

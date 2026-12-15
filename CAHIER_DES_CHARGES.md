@@ -198,6 +198,23 @@ Certaines applis gardent en mémoire des données qu'elles savent rendre sans ê
 - **Sursaut** : au passage au rouge, un tremblement amorti d'une demi-seconde, une seule fois par passage ; pas à l'ouverture en plein rouge.
 - **Accessibilité** : si le système demande de réduire les animations (« Effets d'animation » de Windows, « Réduire les animations » de macOS), aucune de ces animations et les jauges prennent directement leur valeur.
 
+### 5.14 Démarrage et applis dormantes (Windows 0.14.0, cadrage `CADRAGE_DISQUE_DEMARRAGE.md`, maquette validée par Cédric le 2026-12-14)
+Page « Démarrage » de la grande fenêtre, entre Processeur et Bilan, marquée « nouveau » pendant la 0.14.
+- **Dernier démarrage** : RamWatch, lancé avec la session, mesure le temps entre l'ouverture de session (lancement de l'Explorateur) et le premier moment où processeur < 15 % et disque < 20 % pendant 10 s. Plus de 10 min : « plus de 10 min ». Lancé plus de 3 min après la session : pas de mesure. Les 30 derniers dans `demarrage.json`, barres des 10 derniers.
+- **Ce qui démarre** : clés Run de l'utilisateur et de la machine, dossiers Démarrage, tâches des applis du Store. Coût par entrée : mémoire et processeur moyen pendant les 2 premières minutes (sinon mémoire actuelle, processeur « au prochain démarrage »). Interrupteur seulement pour les entrées de l'utilisateur, par l'état « désactivé » de Windows (StartupApproved, comme le Gestionnaire des tâches) : réversible, rien n'est supprimé. Entrées de la machine et du Store : pastille qui ouvre Paramètres > Démarrage. Pilotes, sécurité, composants de Windows et RamWatch : « protégé ».
+- **Gagné depuis** : à la coupure, la mémoire de l'entrée est notée ; après au moins un démarrage, la page affiche en or les Mo rendus et les secondes gagnées (moyenne des 10 démarrages d'avant contre ceux d'après, jamais négatif).
+- **Applis dormantes** : installées depuis plus de 90 jours, pas ouvertes depuis 90 jours d'après le compteur de l'Explorateur (UserAssist) **et** d'après RamWatch lui-même, qui note chaque jour les dossiers des applis qui tournent. Rien n'est proposé avant 90 jours d'observation par RamWatch : le compteur de Windows ignore les applis ouvertes par un fichier ou par un lanceur. Jeux, bibliothèques, pilotes et éditeurs système exclus. « Désinstaller… » ouvre les Paramètres et dit quoi y chercher.
+- **Mac 0.9.0** (maquette `maquettes/mac-demarrage.html` validée par Cédric le 2026-12-15) : ouverture de session = naissance du Finder. Interrupteur seulement pour les agents de l'utilisateur (`~/Library/LaunchAgents`), par `launchctl disable` / `enable` : réversible, le fichier n'est pas touché. macOS ne laisse pas lire ses éléments d'ouverture : RamWatch montre les applis nées dans la minute qui suit la session, et comme pour les agents installés pour tous, la pastille « Réglages » ouvre Réglages Système > Général > Ouverture. Dernière ouverture lue par Spotlight ; « Montrer dans le Finder » sélectionne l'appli, que l'utilisateur glisse lui-même dans la corbeille.
+
+
+### 5.15 Veilleur du disque (Windows 0.15.0, cadrage `CADRAGE_DISQUE_DEMARRAGE.md`, maquette validée par Cédric le 2026-12-15)
+Page « Disque » de la grande fenêtre, entre Démarrage et Bilan, marquée « nouveau » pendant la 0.15.
+- **Vos disques** : disques internes seulement. Place occupée en barre, place libre, courbe des 30 derniers jours (relevé chaque heure dans `disque.csv`, courbe affichée après 24 h de relevés). Alerte seulement sous 10 % ou 20 Go libres (le plus petit des deux) : barre et chiffre en ambre. « Plein dans environ N jours à ce rythme » seulement si la baisse est régulière : au moins 24 relevés couvrant 7 des 14 derniers jours, pente négative, R² ≥ 0,7, et N ≤ 90.
+- **Ce qui a grossi** : une fois par jour, au moins 10 min après le lancement, RamWatch mesure les dossiers du profil jusqu'à 3 niveaux, en mode arrière-plan de Windows, en pause si le processeur dépasse 50 % ou si un jeu tourne, abandon après 20 min de travail. Les jonctions ne sont pas suivies, les fichiers restés dans le nuage pas comptés. Un parcours inachevé n'est jamais enregistré. La page compare le dernier parcours à celui d'environ 7 jours plus tôt et montre jusqu'à 5 dossiers qui ont pris au moins 500 Mo, le sous-dossier responsable plutôt que son parent. Avant la première comparaison, la page dit quand elle viendra.
+- **Ce qui peut partir sans risque** : chaque catégorie avec son moyen de ménage. RamWatch ne supprime lui-même que la corbeille et les fichiers temporaires de plus de 7 jours, après une confirmation sur la ligne même (« Confirmer » / « Annuler »), en laissant les fichiers encore ouverts. Caches de pip et de npm : vidés par pip et npm. Anciennes mises à jour de Windows : Paramètres > Stockage. Téléchargements de plus de 90 jours : ouvrir le dossier, rien n'est touché. Mesure des catégories en arrière-plan, seulement quand la page est regardée, au plus toutes les 10 min. La place récupérée est mesurée avant et après, notée dans le journal et cumulée « ce mois-ci » en or.
+- **Accueil** : un disque sous le seuil ajoute une pastille ambre « C: presque plein · 18 Go libres » à côté du profil ; un clic mène à la page Disque.
+- **Mac 0.9.0** (maquette `maquettes/mac-disque.html` validée par Cédric le 2026-12-15) : le volume de démarrage seulement, place libre comptée comme le Finder. Le parcours du dossier personnel attend la première ouverture de la page Disque (macOS demande alors l'accès à Bureau, Documents, Téléchargements) et ne passe jamais par les dossiers protégés (conteneurs des autres applis, Mail, Messages, Safari, Corbeille) ; fichiers restés dans iCloud non comptés. Catégories : corbeille (vidée par le Finder après confirmation sur la ligne ; illisible sans accès complet au disque, sa taille est « à voir » et le gain se mesure sur la place libre), caches de pip et de npm (par leurs outils, cherchés hors du PATH du Finder), Recommandations de macOS (Réglages > Stockage), téléchargements de plus de 90 jours (montrés dans le Finder). Pas de catégorie « temporaires ».
+
 ## 6. Réglages
 
 - Mode automatique : activé ou désactivé (désactivé à la première installation).
@@ -272,6 +289,24 @@ Les outils de « nettoyage de RAM » sont gratuits (Mem Reduct, Stats sur Mac). 
 - Prix proposé : 5 à 7 €, payé une fois. Pas d'abonnement : l'appli tourne en local et ne coûte rien en serveur. Prix exact à fixer par Cédric.
 - Essai complet du Pro pendant 14 jours à la première installation, pour que l'utilisateur le voie agir.
 - Découpage fixé dès la sortie : retirer plus tard une fonction gratuite provoque des avis négatifs.
+
+#### Fonctions ajoutées depuis (répartition validée par Cédric le 2026-12-14)
+Règle : voir est gratuit, agir (seul ou en un clic) est Pro ; ce qui distingue RamWatch des nettoyeurs gratuits reste gratuit, pour que la version gratuite donne envie.
+
+| Fonction | Gratuit | Pro |
+|---|---|---|
+| Grande fenêtre, hibou, animations, thème clair | tout | |
+| Bilan du jour et récits « Ce qui s'est passé » | tout | |
+| « Ce n'est pas la mémoire » (disque, bridage, carte graphique) | tout | |
+| Conseils, dont « Assez de mémoire ? » | tout | |
+| Processeur | courbe, ce qui calcule, applis emballées | mode efficacité |
+| Mettre de côté / Reprendre | | tout |
+| Applis pilotées (ComfyUI, Ollama, démons Java) | les voir dans la liste | libérer leur mémoire, à la main ou en automatique |
+| Démarrage | temps de démarrage, ce qui démarre, applis dormantes, bouton « Désinstaller… » (il ouvre les Paramètres de Windows) | interrupteurs du démarrage, bilan « gagné depuis » |
+| Disque | jauges, alerte, ce qui grossit | vider les caches en un clic |
+| Historique au-delà de 24 heures (pas encore écrit) | | candidat Pro ; le Bilan du jour reste gratuit |
+
+**En attendant la licence (étape B)** : tout reste disponible pour tous, sans verrou ni mention « Pro » dans l'appli (décision de Cédric, 2026-12-14). Le découpage ci-dessus ne s'appliquera qu'avec la licence.
 
 ### Distribution
 - **Microsoft Store, canal principal.**

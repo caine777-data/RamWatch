@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Maquette Mac 0.9.0 : page « Disque », à valider par Cédric. Pendant Mac de disque.html.
+     Couleurs de CHARTE_GRAPHIQUE.md ; ?theme=clair pour le thème clair. Données d'exemple : rien n'est mesuré. -->
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette Mac Disque</title>
+<link rel="stylesheet" href="mac-commun.css"></head>
+<body>
+<script>if (location.search.indexOf("clair") >= 0) document.body.className = "clair";</script>
+<div class="fenetre">
+  <nav class="menu">
+    <div class="feux"><span style="background:#FF5F57"></span><span style="background:#FEBC2E"></span><span style="background:#28C840"></span></div>
+    <div class="logo"><span class="h"></span>RamWatch</div>
+    <div class="rubrique"><i>&#xE80F;</i>Accueil</div>
+    <div class="rubrique"><i>&#xE71D;</i>Applis</div>
+    <div class="rubrique"><i>&#xE950;</i>Processeur</div>
+    <div class="rubrique "><i>&#xE7E8;</i>Démarrage</div>
+    <div class="rubrique actif nouveau"><i>&#xEDA2;</i>Disque</div>
+    <div class="rubrique"><i>&#xE9D2;</i>Bilan</div>
+    <div class="rubrique"><i>&#xE82F;</i>Conseils</div>
+    <div class="rubrique"><i>&#xE7C3;</i>Journal</div>
+    <div class="bas">
+      <div class="rubrique"><i>&#xE713;</i>Réglages</div>
+      <div class="rubrique"><i>&#xE946;</i>À propos</div>
+    </div>
+  </nav>
+  <main class="page">
+    <div>
+      <h1>Disque</h1>
+      <div class="sous">Ce qui occupe votre disque, ce qui a grossi, et ce qui peut partir sans risque.</div>
+    </div>
+
+    <!-- 1. Disques internes seulement ; place libre telle que la montre le Finder (« disponible »).
+         Alerte sous 10 % ou 20 Go, « plein dans N jours » si la baisse est régulière, comme Windows. -->
+    <section class="carte">
+      <h2>Vos disques <small>espace libre sur 30 jours</small></h2>
+      <div class="disque">
+        <div class="lettre"><div class="nom">Macintosh HD</div><div class="ed">494 Go</div></div>
+        <div class="remplissage">
+          <div class="barre"><b class="a" style="width:96%"></b></div>
+          <div class="detail" style="margin-top:6px"><span class="alerte">18 Go libres</span> · plein dans environ 9 jours à ce rythme</div>
+        </div>
+        <svg class="courbe" viewBox="0 0 150 36"><polyline fill="none" stroke="#EF9F27" stroke-width="2" points="0,6 20,8 40,9 60,12 80,15 100,19 120,24 150,30"/></svg>
+      </div>
+    </section>
+
+    <!-- 2. Parcours quotidien du dossier personnel au calme (3 niveaux, liens non suivis, fichiers
+         restés dans iCloud non comptés), comparé à celui d'il y a 7 jours. -->
+    <section class="carte">
+      <h2>Ce qui a grossi cette semaine <small>relevé chaque jour, quand le Mac est au calme</small></h2>
+      <table>
+        <tr><th>Dossier</th><th class="n">Aujourd'hui</th><th class="n">En 7 jours</th><th></th></tr>
+        <tr class="survol"><td><div class="nom">Films › Montages</div><div class="ed">~/Movies/Montages</div></td>
+          <td class="n">64 Go</td><td class="n plus">+ 21 Go</td><td class="n"><span class="lien">Montrer</span></td></tr>
+        <tr><td><div class="nom">Téléchargements</div><div class="ed">~/Downloads</div></td>
+          <td class="n">112 Go</td><td class="n plus">+ 9,4 Go</td><td class="n"><span class="lien">Montrer</span></td></tr>
+        <tr><td><div class="nom">Xcode › DerivedData</div><div class="ed">~/Library/Developer/Xcode/DerivedData</div></td>
+          <td class="n">23 Go</td><td class="n plus">+ 4,1 Go</td><td class="n"><span class="lien">Montrer</span></td></tr>
+        <tr><td><div class="nom">Caches</div><div class="ed">~/Library/Caches</div></td>
+          <td class="n">8,7 Go</td><td class="n plus">+ 1,2 Go</td><td class="n"><span class="lien">Montrer</span></td></tr>
+      </table>
+    </section>
+
+    <!-- 3. RamWatch ne vide lui-même que la corbeille, par le Finder, après confirmation sur la ligne.
+         La ligne Corbeille est montrée ici dans son état de confirmation. -->
+    <section class="carte">
+      <h2>Ce qui peut partir sans risque <small>7,2 Go à récupérer</small></h2>
+      <table>
+        <tr><td><div class="nom">Corbeille</div><div class="ed">Fichiers déjà supprimés, gardés au cas où.</div></td>
+          <td class="n">3,1 Go</td><td class="n"><span class="confirme">Vider définitivement ?</span><span class="bouton plein">Confirmer</span> <span class="bouton">Annuler</span></td></tr>
+        <tr><td><div class="nom">Cache de pip</div><div class="ed">Paquets Python déjà installés ; retéléchargés si besoin.</div></td>
+          <td class="n">2,4 Go</td><td class="n"><span class="bouton">Vider avec pip</span></td></tr>
+        <tr><td><div class="nom">Cache de npm</div><div class="ed">Paquets JavaScript déjà installés ; retéléchargés si besoin.</div></td>
+          <td class="n">1,7 Go</td><td class="n"><span class="bouton">Vider avec npm</span></td></tr>
+        <tr><td><div class="nom">Recommandations de macOS</div><div class="ed">Pièces jointes, sauvegardes, vieux fichiers : macOS les trie lui-même.</div></td>
+          <td class="n detail">à voir</td><td class="n"><span class="bouton">Réglages…</span></td></tr>
+        <tr><td><div class="nom">Téléchargements de plus de 90 jours</div><div class="ed">À trier vous-même : RamWatch ne touche pas à vos fichiers.</div></td>
+          <td class="n">41 Go</td><td class="n"><span class="bouton">Montrer dans le Finder</span></td></tr>
+      </table>
+      <div class="pied">RamWatch ne vide lui-même que la corbeille, par le Finder et après votre accord (macOS vous demande une fois de l'y autoriser). Le reste passe par l'outil concerné ou par vous.</div>
+      <div style="margin-top:8px"><span class="gain">6,2 Go récupérés ce mois-ci</span> <span class="detail">mesurés avant et après chaque ménage</span></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

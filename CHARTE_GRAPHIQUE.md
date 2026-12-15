@@ -116,7 +116,7 @@ Les changements d'état se font en fondu (300 ms), jamais en clignotement : RamW
 
 ## 7. Composants
 
-- **Menu latéral** (Nuit 950, 180 px) : logo, puis Accueil, Applis, Processeur, Bilan, Conseils, Journal ; Réglages et À propos en bas. Élément actif : fond Nuit 800, filet Or de 3 px à gauche, texte Texte, icône Or.
+- **Menu latéral** (Nuit 950, 180 px) : logo, puis Accueil, Applis, Processeur, Démarrage, Bilan, Conseils, Journal ; Réglages et À propos en bas. Élément actif : fond Nuit 800, filet Or de 3 px à gauche, texte Texte, icône Or.
 - **Carte** : fond Nuit 800, rayon 12 px, titre de carte en haut à gauche.
 - **Bouton principal** : fond Vert veilleur, texte Nuit 950. **Bouton secondaire** : contour Nuit 700, texte Texte, survol Nuit 600.
 - **Interrupteur** : piste Vert veilleur quand actif, Nuit 700 sinon ; pastille blanche.

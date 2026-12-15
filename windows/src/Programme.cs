@@ -18,7 +18,7 @@ namespace RamWatch
 {
     internal static class Programme
     {
-        public const string VERSION = "0.13.1";
+        public const string VERSION = "0.15.0";
         public const string EDITEUR = "Icare & Dédale";
 
         [STAThread]
@@ -33,10 +33,11 @@ namespace RamWatch
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 // --panneau : ouvre le panneau dès le lancement, pour les captures de vérification.
-                // --fenetre : ouvre la grande fenêtre dès le lancement, même usage.
+                // --fenetre : ouvre la grande fenêtre dès le lancement, même usage ; --fenetre=Démarrage
+                // l'ouvre sur cette page.
                 bool ouvrirPanneau = Array.IndexOf(arguments, "--panneau") >= 0;
-                bool ouvrirFenetre = Array.IndexOf(arguments, "--fenetre") >= 0;
-                Application.Run(new ContexteRamWatch(ouvrirPanneau, ouvrirFenetre));
+                string fenetre = Array.Find(arguments, a => a.StartsWith("--fenetre"));
+                Application.Run(new ContexteRamWatch(ouvrirPanneau, fenetre));
             }
         }
     }
@@ -70,13 +71,15 @@ namespace RamWatch
         private readonly MesureProcesseur _processeur = new MesureProcesseur();
         private readonly SondesSysteme _sondes = new SondesSysteme();   // disque, bridage, carte graphique (§ 5.12)
         private readonly SuiviCauses _causes = new SuiviCauses();
+        private readonly SuiviDemarrage _suiviDemarrage = new SuiviDemarrage();   // temps de démarrage et coûts (§ 5.14)
         private int _nbReleves;
         private int _dernierPourcent = -1;
         private int _dernierNiveau = -1;
         private int _derniereTaille = -1;
         private DateTime _jourResume = Horloge.Maintenant().Date;   // dernier jour où resume.csv a été tenu à jour
 
-        public ContexteRamWatch(bool ouvrirPanneau, bool ouvrirFenetre)
+        /// <param name="fenetre">null, « --fenetre » ou « --fenetre=Page » : grande fenêtre à ouvrir au lancement.</param>
+        public ContexteRamWatch(bool ouvrirPanneau, string fenetre)
         {
             _reglages = Reglages.Charger();
             Seuils.Utiliser(_reglages.Seuils);
@@ -130,7 +133,7 @@ namespace RamWatch
             _minuterie.Start();
 
             if (ouvrirPanneau) OuvrirPanneau();
-            if (ouvrirFenetre) OuvrirPrincipale();
+            if (fenetre != null) OuvrirPrincipale(fenetre.StartsWith("--fenetre=") ? fenetre.Substring(10) : null);
         }
 
         private void Relever()
@@ -153,7 +156,11 @@ namespace RamWatch
             bool groupesFrais = _panneau.Visible || fenetreOuverte || tendu || _nbReleves % RELEVES_PAR_ECHANTILLON == 0;
             if (groupesFrais) _groupes = _suivi.Echantillonner();
 
-            _causes.Enregistrer(_sondes.Relever(_processeur.Total, _groupes), _etat.Niveau);
+            MesureInstant mesure = _sondes.Relever(_processeur.Total, _groupes);
+            _causes.Enregistrer(mesure, _etat.Niveau);
+            _suiviDemarrage.Relever(_processeur.Total, mesure.Disque, _groupes, groupesFrais);
+            // Espace libre une fois par heure, taille des dossiers une fois par jour, en arrière-plan.
+            VeilleurDisque.Relever(_processeur.Total, Protections.JeuEnCours(_groupes));
             Historique.Mesurer(_etat, _groupes, _processeur, _causes);
             if (Horloge.Maintenant().Date != _jourResume)   // minuit passé : la veille est complète
             {
@@ -345,9 +352,11 @@ namespace RamWatch
                 Dictionary<string, IPage> pages = new Dictionary<string, IPage>
                 {
                     { "Accueil", new PageAccueil(etat, groupes, delegate { return _arbitre.Profil; }, _reglages, BasculerModeAuto,
-                        delegate { return _causes.AnnonceEnCours; }) },
+                        delegate { return _causes.AnnonceEnCours; }, delegate { _fenetrePrincipale.Montrer("Disque"); }) },
                     { "Applis", new PageApplis(groupes, _reglages, _arbitre) },
                     { "Processeur", new PageProcesseur(groupes, _processeur, _reglages, _arbitre, BasculerEfficacite) },
+                    { "Démarrage", new PageDemarrage(_suiviDemarrage, groupes) },
+                    { "Disque", new PageDisque() },
                     { "Bilan", new PageBilan(_reglages) },
                     { "Conseils", conseils },
                     { "Journal", new PageJournal() },

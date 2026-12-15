@@ -20,6 +20,7 @@ namespace RamWatch
         private const int HAUTEUR_RUBRIQUE = 36;
         private const int TAILLE_LOGO = 36;            // logo sans tuile (0.9.0) : il remplit sa place
         private const int RAFRAICHISSEMENT_MS = 1000;
+        private const string RUBRIQUE_NOUVELLE = "Disque", VERSION_NOUVELLE = "0.15.";   // mention « nouveau » au menu
         private const int IMAGE_MS = 33;                        // 30 images/s, seulement pendant une animation
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
@@ -73,6 +74,8 @@ namespace RamWatch
             Ajouter("", "Accueil", "Accueil", null, false);
             Ajouter("", "Applis", "Applis", null, false);
             Ajouter("", "Processeur", "Processeur", null, false);
+            Ajouter("", "Démarrage", "Démarrage", null, false);
+            Ajouter("", "Disque", "Disque", null, false);
             Ajouter("", "Bilan", "Bilan", null, false);
             Ajouter("", "Conseils", "Conseils", null, false);
             Ajouter("", "Journal", "Journal", null, false);
@@ -241,6 +244,15 @@ namespace RamWatch
                 Dessin.Remplir(g, Charte.Or, pastille, S(9));
                 TextRenderer.DrawText(g, nb.ToString(), petite, Rectangle.Round(pastille), Charte.EncreAplat,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+
+            // « nouveau » sur la rubrique ajoutée récemment, le temps de deux versions (charte : Vert clair).
+            if (r.Page == RUBRIQUE_NOUVELLE && Programme.VERSION.StartsWith(VERSION_NOUVELLE))
+            {
+                Font petite = Polices.Normale(7.5f);
+                int largeur = TextRenderer.MeasureText("nouveau", petite).Width;
+                TextRenderer.DrawText(g, "nouveau", petite, new Point((int)(r.Zone.Right - S(8) - largeur), (int)(r.Zone.Y + S(12))),
+                    Charte.VertClair, TextFormatFlags.NoPadding);
             }
 
             Font icone = Polices.Icones(11f);

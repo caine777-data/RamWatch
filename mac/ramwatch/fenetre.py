@@ -23,7 +23,7 @@ from AppKit import (
 from Foundation import NSObject, NSTimer
 
 from . import charte
-from .dessin import couleur, ecrire
+from .dessin import couleur, ecrire, texte
 from .pages import Donnees, Page
 from .panneau import theme_clair
 
@@ -49,12 +49,15 @@ class Rubrique:
     page: str | None                 # nom de page, ou None (action)
     action: Callable[[], None] | None = None
     en_bas: bool = False
+    nouveau: bool = False            # mention « nouveau » pendant la version qui l'apporte (0.9)
 
 
 RUBRIQUES = [
     Rubrique("Accueil", "house", "Accueil"),
     Rubrique("Applis", "square.grid.2x2", "Applis"),
     Rubrique("Processeur", "cpu", "Processeur"),
+    Rubrique("Démarrage", "power", "Démarrage", nouveau=True),
+    Rubrique("Disque", "internaldrive", "Disque", nouveau=True),
     Rubrique("Bilan", "chart.xyaxis.line", "Bilan"),
     Rubrique("Conseils", "lightbulb", "Conseils"),
     Rubrique("Journal", "list.bullet.rectangle", "Journal"),
@@ -143,6 +146,9 @@ class VueFenetre(NSView):
                     NSMakeRect(x + 14 + (18 - taille.width) / 2, y + (HAUTEUR_RUBRIQUE - taille.height) / 2,
                                taille.width, taille.height), NSZeroRect, 2, 1.0, True, None)
             ecrire(r.libelle, x + 42, y + 9, 120, 13, p["texte"] if active else p["texte_second"])
+            if r.nouveau:  # comme la maquette : « nouveau » en Vert clair, à droite de la rubrique
+                l_nouveau = texte("nouveau", 11, 0).size().width
+                ecrire("nouveau", x + larg - 10 - l_nouveau, y + 11, l_nouveau + 2, 11, p["vert_texte"])
             nb = h.nb_conseils() if r.page == "Conseils" else 0
             if nb:  # pastille de compteur : fond Or, texte Nuit 950
                 couleur(charte.OR).setFill()

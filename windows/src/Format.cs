@@ -14,6 +14,13 @@ namespace RamWatch
             return (octets / GO).ToString("0.0") + " Go";
         }
 
+        /// <summary>« 410 Mo » sous le gigaoctet, « 1,8 Go » au-delà : la page Démarrage parle de petites tailles.</summary>
+        public static string Taille(long octets)
+        {
+            if (octets < GO) return Math.Max(1, (long)Math.Round(octets / 1048576.0)) + " Mo";
+            return Go(octets);
+        }
+
         public static string Duree(TimeSpan duree)
         {
             if (duree.TotalHours < 1) return (int)duree.TotalMinutes + " min";

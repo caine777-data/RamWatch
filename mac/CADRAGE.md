@@ -118,3 +118,12 @@ Piste choisie par Cédric pour se démarquer : RamWatch raconte ce qui s'est pas
 - `decote.py` (MiseDeCote) porte la fermeture et la relance ; `modejeu.py` ne fait plus que détecter le début et la fin d'une partie.
 - Le compte du menu lit le contexte (son, premier plan, applis qui savent quitter) à l'ouverture du menu seulement.
 - Fenêtres et documents : rouverts par la Reprise de macOS, sauf si le réglage « Fermer les fenêtres à la fermeture d'une app » est coché. Valeur à vérifier sur le Mac de Cédric.
+
+## 13. Réalisation de la 0.9 (2026-12-15)
+Pages « Démarrage » et « Disque », portées de Windows 0.14 et 0.15 (cahier § 5.14 et § 5.15, paragraphes « Mac 0.9.0 »). Maquettes `maquettes/mac-demarrage.html` et `mac-disque.html` validées par Cédric avec quatre adaptations : éléments d'ouverture montrés par ce qui naît dans la minute de la session, « Montrer dans le Finder » au lieu de « Désinstaller… », un seul disque et « Recommandations de macOS », parcours du dossier personnel seulement après la première ouverture de la page Disque.
+- Moteurs purs : `suivi_demarrage`, `entrees_demarrage`, `applis_dormantes`, `veilleur_disque`, `menage_disque`. Toutes les commandes (launchctl, mdls, osascript, pip, npm, xcode-select, open) passent par un exécuteur injectable : les tests n'en lancent aucune.
+- Fichiers : `demarrage.json` (mêmes champs que Windows, dates ISO) et `disque.csv` (identifiant « / » au lieu d'une lettre).
+- Fils : le veilleur du disque tourne sur son fil, en arrière-plan de macOS (`setpriority(PRIO_DARWIN_THREAD, 0, PRIO_DARWIN_BG)`) ; les pages lisent en fond par `pages.EnFond`, seulement quand elles sont à l'écran.
+- python3 et npm cherchés dans Homebrew, `/usr/local/bin`, python.org, pyenv, nvm ; `/usr/bin/python3` seulement si `xcode-select -p` réussit (sinon macOS ouvrirait l'installation des outils).
+- Pas vérifié : tout ce qui touche le vrai Mac (rendu, launchctl, Spotlight, Finder, autorisations de macOS). Captures `fenetre-09-*.png` à la CI.
+

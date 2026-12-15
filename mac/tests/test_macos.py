@@ -313,5 +313,96 @@ def test_les_pages_vides_ne_plantent_pas(appkit, tmp_path):
     from ramwatch.pages import Donnees
     from ramwatch.reglages import Reglages
     fenetre = creer_fenetre(Donnees(reglages=Reglages()))
-    for nom in ("Accueil", "Applis", "Processeur", "Bilan", "Conseils", "Journal", "Réglages"):
+    for nom in ("Accueil", "Applis", "Processeur", "Démarrage", "Disque", "Bilan", "Conseils", "Journal", "Réglages"):
         fenetre.capturer(str(tmp_path / f"vide-{len(nom)}.png"), nom)
+
+
+def _fige(valeur):
+    """Un EnFond déjà calculé, qui ne relance jamais de lecture : les captures montrent des données fixes."""
+    from ramwatch.pages import EnFond
+    fond = EnFond(lambda: valeur, float("inf"), valeur)
+    fond.pret, fond._dernier = True, 0.0
+    return fond
+
+
+@macos
+@pytest.mark.parametrize("theme", ["Sombre", "Clair"])
+def test_les_pages_demarrage_et_disque_se_dessinent(appkit, tmp_path, theme):
+    """Captures des deux pages de la 0.9 sur des données d'exemple, à comparer aux maquettes validées."""
+    from datetime import datetime
+
+    from ramwatch.applis_dormantes import AppliInstallee
+    from ramwatch.entrees_demarrage import EntreeDemarrage, Source
+    from ramwatch.menage_disque import ActionMenage, CategorieMenage
+    from ramwatch.suivi_demarrage import CoutDemarrage, Desactivation, MesureDemarrage, SuiviDemarrage
+    from ramwatch.veilleur_disque import Croissance, DonneesDisque, EspaceDisque
+    go = 1024 * MO
+    maintenant = datetime.now()
+    fenetre = _fenetre_fictive(theme)
+    fenetre.appliquer_theme()
+
+    suivi = SuiviDemarrage(None)
+    d = suivi.donnees
+    d.demarrages = [MesureDemarrage(maintenant - timedelta(days=10 - i), s)
+                    for i, s in enumerate((50, 58, 52, 64, 55, 57, 42, 44, 39, 31))]
+    d.couts = {"OneDrive": CoutDemarrage(280 * MO, 9.0), "Discord": CoutDemarrage(230 * MO, 4.0)}
+    d.date_couts = maintenant
+    d.desactivations = [Desactivation("AGENT_UTILISATEUR|com.logi.optionsplus", "Logi Options+",
+                                      maintenant - timedelta(days=3), 420 * MO)]
+    fenetre.donnees.suivi_demarrage = suivi
+    fenetre.donnees.groupes += [groupe("OneDrive", 280, 0.0), groupe("Discord", 230, 0.0)]
+    fenetre.donnees.groupes[-2].bundle = "/Applications/OneDrive.app"
+    fenetre.donnees.groupes[-1].bundle = "/Applications/Discord.app"
+    entrees = [
+        EntreeDemarrage("ELEMENT_OUVERTURE|OneDrive", "OneDrive.app", "OneDrive", "Microsoft", "/Applications/OneDrive.app",
+                        Source.ELEMENT_OUVERTURE),
+        EntreeDemarrage("ELEMENT_OUVERTURE|Discord", "Discord.app", "Discord", "", "/Applications/Discord.app",
+                        Source.ELEMENT_OUVERTURE),
+        EntreeDemarrage("AGENT_MACHINE|com.adobe.ccxprocess", "com.adobe.ccxprocess", "Adobe Creative Cloud", "Adobe", "",
+                        Source.AGENT_MACHINE),
+        EntreeDemarrage("AGENT_UTILISATEUR|com.google.keystone.agent", "com.google.keystone.agent", "Google Updater",
+                        "Google", "", Source.AGENT_UTILISATEUR),
+        EntreeDemarrage("AGENT_UTILISATEUR|com.logi.optionsplus", "com.logi.optionsplus", "Logi Options+", "Logitech", "",
+                        Source.AGENT_UTILISATEUR, actif=False),
+        EntreeDemarrage("AGENT_MACHINE|com.kaspersky.kav", "com.kaspersky.kav", "Kaspersky", "Kaspersky", "",
+                        Source.AGENT_MACHINE, protection="pilote ou sécurité"),
+    ]
+    dormantes = [AppliInstallee("zoom.us", "", "/Applications/zoom.us.app", 412 * MO, maintenant - timedelta(days=400),
+                                maintenant - timedelta(days=210), "us.zoom.xos"),
+                 AppliInstallee("Blender", "", "/Applications/Blender.app", 1200 * MO, maintenant - timedelta(days=300),
+                                maintenant - timedelta(days=150), "org.blenderfoundation.blender")]
+    page = fenetre.pages["Démarrage"]
+    page._entrees, page._dormantes = _fige(entrees), _fige(dormantes)
+
+    courbe = [(maintenant - timedelta(hours=h), (18 + h // 24) * go) for h in range(30 * 24, -1, -6)]
+    disque = DonneesDisque(
+        disques=[EspaceDisque("/", "Macintosh HD", 18 * go, 494 * go, courbe, 9)],
+        dernier_parcours=maintenant, parcours_compare=maintenant - timedelta(days=7),
+        grossis=[Croissance("Movies/Montages", 64 * go, 21 * go), Croissance("Downloads", 112 * go, 9 * go),
+                 Croissance("Library/Caches", 9 * go, 1200 * MO)],
+        recupere_ce_mois=6 * go)
+    categories = [
+        CategorieMenage("corbeille", "Corbeille", "Fichiers déjà supprimés, gardés au cas où.", "Vider…",
+                        ActionMenage.RAMWATCH_VIDE, "~/.Trash", None),
+        CategorieMenage("pip", "Cache de pip", "Paquets Python déjà installés ; retéléchargés si besoin.", "Vider avec pip",
+                        ActionMenage.OUTIL_OFFICIEL, "", 2400 * MO, "/opt/homebrew/bin/python3"),
+        CategorieMenage("npm", "Cache de npm", "Paquets JavaScript déjà installés ; retéléchargés si besoin.", "",
+                        ActionMenage.AUCUNE, "", 1700 * MO, outil_introuvable="npm"),
+        CategorieMenage("macos", "Recommandations de macOS", "macOS les propose lui-même dans ses Réglages.", "Réglages…",
+                        ActionMenage.REGLAGES, octets=None),
+    ]
+    page_disque = fenetre.pages["Disque"]
+    page_disque._donnees_disque, page_disque._categories = _fige(disque), _fige(categories)
+    page_disque._a_confirmer = "corbeille"   # la ligne dans son état de confirmation, comme la maquette
+    fenetre.donnees.alerte_disque = "Macintosh HD presque plein · 18 Go libres"
+
+    for nom in ("Démarrage", "Disque", "Accueil"):
+        sortie = dossier_captures(tmp_path) / f"fenetre-09-{nom.lower().replace('é', 'e')}-{theme.lower()}.png"
+        fenetre.capturer(str(sortie), nom)
+        assert sortie.stat().st_size > 20000, nom
+    assert fenetre.donnees.reglages.page_disque_vue   # dessiner la page Disque autorise le parcours
+    for nom in ("Démarrage", "Disque"):   # en bas de page : la troisième carte en entier
+        while fenetre.pages[nom].molette(-1):
+            pass
+        sortie = dossier_captures(tmp_path) / f"fenetre-09-{nom.lower().replace('é', 'e')}-bas-{theme.lower()}.png"
+        fenetre.capturer(str(sortie), nom)

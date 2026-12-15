@@ -14,6 +14,9 @@ Données : chaque page reçoit un objet Donnees (état mémoire, applis, réglag
 et ne relève rien elle-même.
 """
 
+import logging
+import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -57,6 +60,43 @@ class Donnees:
     # Ouvre un menus.Menu à la position (x, y) de la page (bouton « + Ajouter » des Réglages).
     menu_contextuel: Callable = lambda menu, x, y: None
     clair: bool = False
+    suivi_demarrage: Any = None            # SuiviDemarrage (0.9) : temps de démarrage, coûts, applis vues
+    alerte_disque: str | None = None       # « Macintosh HD presque plein · 18 Go libres », ou None (0.9)
+
+
+class EnFond:
+    """Calcul lent d'une page (commandes, parcours de dossiers) fait sur un fil à part.
+
+    Le dessin a lieu chaque seconde sur le fil principal : y lancer launchctl ou mdls figerait la
+    fenêtre. La page demande un calcul, continue de dessiner l'ancien résultat, et reprend le
+    nouveau quand il arrive. Un seul calcul à la fois, au plus une fois par période.
+    """
+
+    def __init__(self, calcul: Callable[[], Any], periode_s: float, initial: Any = None) -> None:
+        self._calcul, self._periode = calcul, periode_s
+        self.resultat = initial
+        self.pret = False                 # vrai après le premier calcul abouti
+        self._en_cours = False
+        self._dernier = float("-inf")
+
+    @property
+    def en_cours(self) -> bool:
+        return self._en_cours
+
+    def demander(self, forcer: bool = False) -> None:
+        if self._en_cours or (not forcer and time.monotonic() - self._dernier < self._periode):
+            return
+        self._en_cours, self._dernier = True, time.monotonic()
+        threading.Thread(target=self._executer, daemon=True).start()
+
+    def _executer(self) -> None:
+        try:
+            self.resultat = self._calcul()   # une affectation : le fil principal voit l'ancien ou le nouveau, jamais un mélange
+            self.pret = True
+        except Exception:
+            logging.getLogger("ramwatch").exception("calcul de fond impossible")
+        finally:
+            self._en_cours = False
 
 
 @dataclass

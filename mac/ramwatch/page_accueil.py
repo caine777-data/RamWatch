@@ -121,7 +121,12 @@ class PageAccueil(Page):
     def _entete(self, x: float, y: float, largeur: float) -> None:
         apres = self.titre_page("Accueil", x, y)
         profil = getattr(self.d.arbitre, "profil", None) or "Bureau"
-        self.pastille(f"Profil {profil}", apres, y + 4, self.p["vert_texte"])
+        apres += self.pastille(f"Profil {profil}", apres, y + 4, self.p["vert_texte"]) + 8
+        alerte = self.d.alerte_disque
+        if alerte:  # disque sous le seuil (cahier § 5.15) : pastille ambre, un clic mène à la page Disque
+            largeur = self.pastille(alerte, apres, y + 4, self.p["ambre_texte"])
+            self.cliquable("alerte-disque", apres, y + 4, largeur, 22, lambda: self.d.montrer_page("Disque"),
+                           "Voir ce qui occupe le disque")
         self.interrupteur("mode-auto", "Mode automatique", x + largeur, y - 2, self.d.reglages.mode_auto,
                           self.d.basculer_mode_auto)
 
