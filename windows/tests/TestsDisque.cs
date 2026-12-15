@@ -44,6 +44,8 @@ namespace RamWatch.Tests
             Verifier.Egal(-1, VeilleurDisque.JoursAvantPlein(Serie(maintenant, 14, h => 100 * GO + ((h * 7919) % 41) * GO), maintenant), "bruit");
             Verifier.Egal(-1, VeilleurDisque.JoursAvantPlein(Serie(maintenant, 3, h => 18 * GO + h * GO), maintenant), "3 jours seulement");
             Verifier.Egal(-1, VeilleurDisque.JoursAvantPlein(Serie(maintenant, 14, h => 18 * GO - h * MO), maintenant), "la place augmente");
+            // 2 Go par jour sur 200 Go libres : plein dans 100 jours, au-delà de la limite du cahier.
+            Verifier.Egal(-1, VeilleurDisque.JoursAvantPlein(Serie(maintenant, 14, h => 200 * GO + (long)(h / 24.0 * 2 * GO)), maintenant), "plus de 90 jours");
         }
 
         public static void Le_sous_dossier_qui_explique_la_hausse_est_prefere_a_son_parent()

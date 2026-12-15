@@ -53,6 +53,8 @@ namespace RamWatch
     {
         public const int SEUIL_POURCENT = 10;
         public const long SEUIL_OCTETS = 20L << 30;
+        // Au-delà de 90 jours, la tendance d'une quinzaine ne vaut plus rien : on se tait (cahier § 5.15).
+        public const int JOURS_PLEIN_MAX = 90;
         private const int JOURS_COURBE = 30, JOURS_PENTE = 14, JOURS_CONSERVES = 35, JOURS_RECUPERES = 400;
         private const int PROFONDEUR = 3;                    // AppData\Local\Docker : il faut 3 niveaux
         private const long MINI_LIGNE = 50L << 20;           // en dessous, un dossier n'intéresse personne
@@ -211,7 +213,7 @@ namespace RamWatch
         }
 
         /// <summary>Jours avant que le disque soit plein, d'après la pente des 14 derniers jours.
-        /// -1 si la place ne baisse pas, si l'historique couvre moins de 7 jours, ou si les points
+        /// -1 si la place ne baisse pas, si l'historique couvre moins de 7 jours, si le plein est à plus de 90 jours, ou si les points
         /// s'écartent trop d'une droite (R² < 0,7) : une prédiction instable ferait peur pour rien.</summary>
         public static int JoursAvantPlein(IList<KeyValuePair<DateTime, long>> points, DateTime maintenant)
         {
@@ -230,7 +232,7 @@ namespace RamWatch
             if (pente >= 0 || r2 < 0.7) return -1;
             double libre = recents[recents.Count - 1].Value / 1e9;
             double jours = libre / -pente;
-            return jours > 365 ? -1 : (int)Math.Ceiling(jours);
+            return jours > JOURS_PLEIN_MAX ? -1 : (int)Math.Ceiling(jours);
         }
 
         /// <summary>Les dossiers qui ont le plus grossi, sans doublon : si un sous-dossier explique à lui
