@@ -34,29 +34,46 @@ def langue() -> str:
     return _langue
 
 
+def code_court(code: str) -> str:
+    """« pt-BR » ou « fr_CA » ramené au code d'une table : « pt », « fr »."""
+    return (code or "").replace("_", "-").split("-")[0].lower()
+
+
 def choisir(code: str, douze_heures: bool = False) -> None:
     """Change la langue affichée ; un code non traduit (« pt-BR », « ja ») donne le repli."""
     global _langue, _douze_heures
-    court = (code or "").replace("_", "-").split("-")[0].lower()
+    court = code_court(code)
     _langue = court if court in LANGUES else REPLI
     _douze_heures = douze_heures and _langue == "en"
 
 
-def detecter() -> None:
-    """Choisit la langue de macOS (la première préférée). Hors du Mac, reste en français."""
+def langue_du_mac() -> str:
+    """La première langue préférée de macOS, telle qu'il la donne. Hors du Mac : le français."""
+    if sys.platform != "darwin":
+        return REFERENCE
+    from Foundation import NSLocale
+
+    preferees = NSLocale.preferredLanguages()
+    return str(preferees[0]) if preferees else REPLI
+
+
+def _douze_heures_du_mac() -> bool:
+    if sys.platform != "darwin":
+        return False
+    from Foundation import NSDateFormatter, NSLocale
+
+    # Le gabarit « j » rend l'heure telle que le Mac l'affiche : un « a » signale l'horloge sur 12 heures.
+    gabarit = NSDateFormatter.dateFormatFromTemplate_options_locale_("j", 0, NSLocale.currentLocale())
+    return "a" in str(gabarit)
+
+
+def detecter(choix: str = "") -> None:
+    """Applique la langue choisie dans les Réglages, ou celle de macOS si le choix est vide."""
     forcee = os.environ.get(VARIABLE_ESSAI)
     if forcee:
         choisir(forcee)
         return
-    if sys.platform != "darwin":
-        choisir(REFERENCE)
-        return
-    from Foundation import NSDateFormatter, NSLocale
-
-    preferees = NSLocale.preferredLanguages()
-    # Le gabarit « j » rend l'heure telle que le Mac l'affiche : un « a » signale l'horloge sur 12 heures.
-    gabarit = NSDateFormatter.dateFormatFromTemplate_options_locale_("j", 0, NSLocale.currentLocale())
-    choisir(str(preferees[0]) if preferees else REPLI, "a" in str(gabarit))
+    choisir(choix or langue_du_mac(), _douze_heures_du_mac())
 
 
 def dire(code: str | None, cle: str, *args) -> str:

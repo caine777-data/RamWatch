@@ -102,6 +102,15 @@ class Reglages:
         self._donnees["Theme"] = theme
         self.enregistrer()
 
+    @property
+    def langue(self) -> str:
+        """Le code choisi, ou "" pour « comme macOS » (voir choix_langue.py)."""
+        return str(self._donnees.get("Langue") or "")
+
+    def definir_langue(self, code: str) -> None:
+        self._donnees["Langue"] = code
+        self.enregistrer()
+
     # --- Liste « avant de jouer » (mode jeu, cahier § 5.5) ------------------------
 
     @property

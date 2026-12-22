@@ -15,7 +15,7 @@ Tout le dessin passe par les aides de pages.Page ; aucune vue AppKit propre.
 
 from collections.abc import Callable
 
-from . import VERSION, charte, demarrage, journal, textes
+from . import VERSION, charte, choix_langue, demarrage, journal, textes
 from .groupes import NOM_RAMWATCH
 from .menus import Menu
 from .pages import BOUTON, COURANT, DETAIL, ECART, MARGE, Donnees, Page
@@ -29,6 +29,7 @@ HAUT_ZONE = 64          # sous le titre
 HAUTEUR_LIGNE_REGLAGE = 56
 HAUTEUR_PUCE = 30
 PAS_LIGNE_PUCES = 36
+CHEVRON = "  ▾"          # marque d'une liste déroulante
 
 # Les trois seuils que le Mac utilise (RamOrange, RamRouge, InactiviteMin) : « Rétablir » ne touche qu'à eux.
 CHAMPS_MAC = ("RamOrange", "RamRouge", "InactiviteMin")
@@ -70,7 +71,8 @@ class PageReglages(Page):
     # --- Général -------------------------------------------------------------------------
 
     def _dessiner_general(self, x: float, y: float, largeur: float) -> float:
-        hauteur = 48 + 4 * HAUTEUR_LIGNE_REGLAGE
+        # La ligne Langue grandit avec ses explications : sa hauteur se mesure avant de tracer la carte.
+        hauteur = 48 + 4 * HAUTEUR_LIGNE_REGLAGE + self._hauteur_langue(largeur)
         self.carte(x, y, largeur, hauteur, textes.t("RglGeneral"))
         pos = y + 48
         installee = demarrage.executable_appli() is not None
@@ -87,6 +89,7 @@ class PageReglages(Page):
                                        textes.t("RglEfficaciteD"),
                                        self._r.mode_efficacite, self._basculer_efficacite)
         self._ligne_theme(x, pos, largeur)
+        self._ligne_langue(x, pos + HAUTEUR_LIGNE_REGLAGE, largeur)
         return y + hauteur
 
     def _ligne_interrupteur(self, ident: str, x: float, y: float, largeur: float, libelle: str, explication: str,
@@ -133,6 +136,53 @@ class PageReglages(Page):
         self._r.definir_theme(theme)
         # Palette de la page tout de suite ; la barre de titre suit à la prochaine ouverture de la fenêtre.
         self.d.clair = theme_clair(self._r)
+
+    # --- Langue ---------------------------------------------------------------------------
+
+    def _nom_choix(self, code: str) -> str:
+        return choix_langue.NOMS[code] if code else textes.t("MacRglLangueMacos")
+
+    def _explications_langue(self) -> list[str]:
+        choix = choix_langue.normaliser(self._r.langue)
+        if choix:
+            return [textes.t("MacRglLangueFixeD"), textes.t("MacRglLangueAdminD")]
+        return [textes.t("MacRglLangueSansD" if choix_langue.sans_table(choix) else "MacRglLangueAutoD")]
+
+    def _place_langue(self, largeur: float) -> float:
+        """La largeur des textes : le bouton garde celle du plus long choix, pour ne pas bouger."""
+        choix = (choix_langue.COMME_MACOS, *choix_langue.NOMS)
+        reserve = max(self.largeur_texte(self._nom_choix(c) + CHEVRON, BOUTON) for c in choix) + 24
+        return largeur - 48 - reserve
+
+    def _hauteur_langue(self, largeur: float) -> float:
+        place = self._place_langue(largeur)
+        explications = sum(self.hauteur_paragraphe(e, place, DETAIL) for e in self._explications_langue())
+        return max(HAUTEUR_LIGNE_REGLAGE, 27 + explications + 8)
+
+    def _ligne_langue(self, x: float, y: float, largeur: float) -> None:
+        p = self.p
+        place = self._place_langue(largeur)
+        self.texte(textes.t("RglLangue"), x + 16, y + 6, COURANT, p["texte"])
+        pos = y + 27
+        for explication in self._explications_langue():
+            pos += self.paragraphe(explication, x + 16, pos, place, DETAIL, p["texte_second"])
+        libelle = self._nom_choix(choix_langue.normaliser(self._r.langue)) + CHEVRON
+        larg = self.largeur_texte(libelle, BOUTON) + 24
+        gauche = x + largeur - 16 - larg
+        self.remplir(gauche, y + 10, larg, HAUTEUR_PUCE, 15, p["nuit600"] if self.survol == "langue" else p["nuit700"])
+        self.texte_coupe(libelle, gauche, y + 17, larg, BOUTON, p["texte"], centre=True)
+        self.cliquable("langue", gauche, y + 10, larg, HAUTEUR_PUCE,
+                       lambda: self._proposer_langues(gauche, y + 10 + HAUTEUR_PUCE + 2))
+
+    def _proposer_langues(self, x: float, y: float) -> None:
+        """Liste native de macOS : « comme macOS », puis les langues livrées, le choix courant coché."""
+        courant = choix_langue.normaliser(self._r.langue)
+        menu = Menu()
+        for code in (choix_langue.COMME_MACOS, *choix_langue.NOMS):
+            menu.element(self._nom_choix(code), lambda c=code: self.d.definir_langue(c), coche=code == courant)
+            if not code:
+                menu.separateur()
+        self.d.menu_contextuel(menu, x, y)
 
     def _basculer_efficacite(self) -> None:
         self._r.definir_mode_efficacite(not self._r.mode_efficacite)

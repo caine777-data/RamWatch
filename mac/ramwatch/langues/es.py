@@ -626,4 +626,11 @@ TABLE: dict[str, str] = {
     "MenuConseils": "Consejos",
     "MenuAPropos": "Acerca de",
     "MacNavNouveau": "nuevo",
+    # --- Réglages : le choix de la langue ---
+    "RglLangue": "Idioma",
+    "MacRglLangueMacos": "Igual que macOS",
+    "MacRglLangueAutoD": "Sigue el idioma de macOS.",
+    "MacRglLangueSansD": "El idioma de macOS aún no está disponible: RamWatch se muestra en francés.",
+    "MacRglLangueFixeD": "No cambia, aunque macOS cambie de idioma.",
+    "MacRglLangueAdminD": "Las ventanas en las que macOS pide su permiso siguen en el idioma de macOS.",
 }

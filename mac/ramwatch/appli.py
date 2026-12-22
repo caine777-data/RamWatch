@@ -24,7 +24,7 @@ from AppKit import (
 from Foundation import NSObject, NSTimer
 
 from . import VERSION, actions, demarrage, historique, horloge, journal, resume, sondes, suivi_demarrage, systeme, veilleur_disque
-from . import textes, textes_journal
+from . import choix_langue, textes, textes_journal
 from . import format as fmt
 from .anticipation import Anticipation
 from .arbitre import Arbitre, Branchements
@@ -95,6 +95,7 @@ class Controleur(NSObject):
             reglages=self.reglages, processeur=self.processeur, arbitre=self.arbitre, suivi=self.panneau.suivi,
             fermer=self.panneau.fermer, forcer=self.panneau.forcer, redemarrer=self.arbitre.redemarrer,
             basculer_mode_auto=self.basculer_mode_auto, ouvrir_journal=ouvrir_journal, icone=self.panneau.icone)
+        self.donnees.definir_langue = self.changer_de_langue
         self.suivi_demarrage = creer_suivi_demarrage()
         self.donnees.suivi_demarrage = self.suivi_demarrage
         self.veilleur_disque = VeilleurDisque(autorise=lambda: self.reglages.page_disque_vue)
@@ -181,10 +182,28 @@ class Controleur(NSObject):
         niveau = self.etat.niveau(seuils)
         bouton = self.item.button()
         bouton.setImage_(anneau_barre(niveau, self.etat.pourcent_pression))
-        bouton.setToolTip_(textes.t("MacBulleIcone", self.etat.nom_pression, self.etat.libre_pourcent,
-                                    fmt.go(self.etat.swap_utilise_octets)))
+        self.ecrire_bulle()
         self.panneau.mettre_a_jour(self.etat, plus_grosses(self.groupes), niveau)
         self.donnees.etat, self.donnees.niveau, self.donnees.groupes = self.etat, niveau, self.groupes
+
+    @objc.python_method
+    def ecrire_bulle(self) -> None:
+        """L'info-bulle de l'icône, d'après le dernier relevé."""
+        self.item.button().setToolTip_(textes.t("MacBulleIcone", self.etat.nom_pression, self.etat.libre_pourcent,
+                                                fmt.go(self.etat.swap_utilise_octets)))
+
+    @objc.python_method
+    def changer_de_langue(self, code: str) -> None:
+        """Applique le choix des Réglages tout de suite, sans relance. Le menu et le panneau se
+        redessinent à leur prochaine ouverture ; ce qui est déjà composé est refait ici."""
+        self.reglages.definir_langue(code)
+        choix_langue.appliquer(code)
+        if self.etat is not None:
+            self.ecrire_bulle()
+        self.donnees.alerte_disque = veilleur_disque.alerte_accueil(veilleur_disque.disques_internes())
+        if self.fenetre is not None:
+            # Des pages neuves : plusieurs gardent des phrases en mémoire (conseils, récits).
+            self.fenetre.pages.update(creer_pages(self.donnees, lambda: self.causes.annonce_en_cours))
 
     @objc.python_method
     def boucle_disque(self) -> None:
@@ -364,19 +383,21 @@ def passer_fil_en_arriere_plan() -> None:
         pass
 
 
-def creer_fenetre(donnees: Donnees, annonce_diagnostic: Callable[[], str | None] = lambda: None) -> FenetrePrincipale:
-    """La grande fenêtre et ses neuf pages (0.4, Démarrage et Disque en 0.9). annonce_diagnostic alimente l'Accueil (§ 5.12)."""
-    conseils = PageConseils(donnees)
-    pages = {
+def creer_pages(donnees: Donnees, annonce_diagnostic: Callable[[], str | None]) -> dict:
+    """Les neuf pages de la grande fenêtre. annonce_diagnostic alimente l'Accueil (§ 5.12)."""
+    return {
         "Accueil": PageAccueil(donnees, annonce_diagnostic), "Applis": PageApplis(donnees), "Processeur": PageProcesseur(donnees),
         "Démarrage": PageDemarrage(donnees), "Disque": PageDisque(donnees),
-        "Bilan": PageBilan(donnees), "Conseils": conseils, "Journal": PageJournal(donnees),
+        "Bilan": PageBilan(donnees), "Conseils": PageConseils(donnees), "Journal": PageJournal(donnees),
         "Réglages": PageReglages(donnees),
     }
-    return FenetrePrincipale(donnees, pages, lambda: conseils.nombre, montrer_a_propos)
 
 
-# --- Fonctions du menu ------------------------------------------------------------
+def creer_fenetre(donnees: Donnees, annonce_diagnostic: Callable[[], str | None] = lambda: None) -> FenetrePrincipale:
+    """La grande fenêtre et ses pages (0.4, Démarrage et Disque en 0.9)."""
+    pages = creer_pages(donnees, annonce_diagnostic)
+    # La page est relue dans le dictionnaire : changer de langue la remplace.
+    return FenetrePrincipale(donnees, pages, lambda: pages["Conseils"].nombre, montrer_a_propos)
 
 
 def ouvrir_journal() -> None:
@@ -433,7 +454,7 @@ def verifier() -> int:
 
 
 def main() -> int:
-    textes.detecter()  # avant toute phrase affichée, celles de --verifier comprises
+    choix_langue.appliquer(choix_langue.lire_au_lancement())  # avant toute phrase, celles de --verifier comprises
     if "--verifier" in sys.argv:
         return verifier()
     configurer_journal_technique()

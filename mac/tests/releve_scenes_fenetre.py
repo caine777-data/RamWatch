@@ -3,10 +3,12 @@ Scènes de la grande fenêtre : Accueil, Applis, Processeur, Démarrage, Disque,
 (Bilan et Conseils : releve_scenes_bilan.py ; la page Journal : releve_scenes_journal.py.)
 """
 
+import os
 import plistlib
 from datetime import datetime, timedelta
 
-from releve_outils import DEPART, GO, MO, scene
+import faux_mac
+from releve_outils import DEPART, GO, HAUT, LARGE, MO, scene
 
 
 class Arbitre:
@@ -529,3 +531,29 @@ def a_propos(m):
     m.carnet.fenetres.clear()
     m.photo(f, "Accueil")
     m.cliquer(f.vue, "À propos")
+
+
+@scene("reglages/choix-de-langue")
+def choix_de_langue(m):
+    """Le changement immédiat, par le vrai contrôleur : Deutsch, puis Français, puis comme macOS."""
+    from ramwatch import textes
+    controleur = m.appli.Controleur.alloc().init()
+    controleur.applicationDidFinishLaunching_(None)
+    controleur.montrer_page("Réglages")
+    fenetre = controleur.fenetre
+    fenetre.vue.setFrame_(faux_mac.Rect(0, 0, LARGE, HAUT))
+    m.prendre()
+    # La langue imposée au relevé l'emporte sur le choix : on la retire le temps de la scène.
+    imposee = os.environ.pop(textes.VARIABLE_ESSAI)
+    try:
+        bouton = m.dit("Comme macOS") + "  ▾"
+        for choix, bouton_suivant in (("Deutsch", "Deutsch  ▾"), ("Français", "Français  ▾"), ("Comme macOS", None)):
+            m.photo(fenetre, "Réglages", f"avant de choisir {choix}")
+            m.cliquer(fenetre.vue, bouton)
+            m.choisir(choix)
+            bouton = bouton_suivant
+        m.photo(fenetre, "Réglages", "revenu à comme macOS")
+    finally:
+        os.environ[textes.VARIABLE_ESSAI] = imposee
+        textes.detecter()
+

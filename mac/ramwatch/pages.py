@@ -54,6 +54,7 @@ class Donnees:
     forcer: Callable = lambda g: None
     redemarrer: Callable = lambda g: None
     basculer_mode_auto: Callable = lambda: None
+    definir_langue: Callable = lambda code: None   # applique et enregistre le choix des Réglages
     ouvrir_journal: Callable = lambda: None
     icone: Callable = lambda g: None       # NSImage d'une appli, ou None
     montrer_page: Callable = lambda nom: None
