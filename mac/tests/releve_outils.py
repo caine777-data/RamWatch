@@ -87,7 +87,8 @@ class Monde:
     # --- Mise en place ------------------------------------------------------------------
 
     def _poser_les_garde_fous(self) -> None:
-        os.environ["RAMWATCH_LANGUE"] = "fr"
+        # Français pour la référence ; une autre langue se demande avant de lancer le relevé.
+        os.environ.setdefault("RAMWATCH_LANGUE", "fr")
         os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.temporaire / "maison")
         os.cpu_count = lambda: NB_COEURS
         os.kill = _interdit("os.kill")   # sous Windows, os.kill(pid, 0) enverrait un vrai Ctrl+C
@@ -114,6 +115,9 @@ class Monde:
         if Path(ramwatch.__file__).resolve().parent != attendu:
             raise AssertionError(f"ramwatch importé d'ailleurs que de {attendu} : {ramwatch.__file__}")
         self.version = ramwatch.VERSION
+        if (self.racine / "ramwatch" / "textes.py").is_file():   # absent du code d'avant les tables
+            from ramwatch import textes
+            textes.detecter()
         self._brancher_le_faux_systeme()
         from ramwatch import appli, horloge
         self.appli = appli
@@ -309,9 +313,20 @@ class Monde:
         vue.mouseMoved_(faux_mac.Evenement(-5, -5))
         return trouvees
 
+    def dit(self, texte: str) -> str:
+        """Les scènes désignent boutons et menus par leur libellé français : le redire dans la
+        langue du relevé, sinon les clics ne trouvent rien hors du français."""
+        if not (self.racine / "ramwatch" / "textes.py").is_file():
+            return texte
+        from ramwatch import textes
+        from ramwatch.langues import fr
+        cle = next((c for c, v in fr.TABLE.items() if v == texte), None)
+        return texte if cle is None else textes.t(cle)
+
     def ou(self, texte: str, rang: int = 0) -> tuple[float, float] | None:
         """Centre du rang-ième texte dessiné égal à celui-ci ; son absence est notée dans la scène."""
-        trouves = [d for d in self.carnet.dessins if d[0] == texte]
+        cherche = self.dit(texte)
+        trouves = [d for d in self.carnet.dessins if d[0] == cherche]
         if len(trouves) <= rang:
             self.note(f"INTROUVABLE à l'écran : {texte}")
             return None
@@ -392,7 +407,7 @@ class Monde:
         """Clique un élément du dernier menu ouvert (sous-menus compris)."""
         def chercher(menu):
             for el in menu.elements:
-                if el.titre == titre and el.cible is not None:
+                if el.titre == self.dit(titre) and el.cible is not None:
                     return el
                 if el.sous_menu is not None and (trouve := chercher(el.sous_menu)) is not None:
                     return trouve
