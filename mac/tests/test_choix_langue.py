@@ -1,8 +1,10 @@
 """Le choix de la langue : ce qui se lit, ce qui s'enregistre, ce qui s'applique."""
 
+from datetime import datetime
+
 import pytest
 
-from ramwatch import chemins, choix_langue, textes
+from ramwatch import chemins, choix_langue, journal, textes
 from ramwatch.reglages import NOM_FICHIER, Reglages
 
 
@@ -29,13 +31,35 @@ def test_chaque_table_a_un_nom_dans_la_liste():
     assert list(choix_langue.NOMS) == list(textes.LANGUES)
 
 
-def test_comme_macos_suit_le_mac_et_replie_sinon(monkeypatch):
+def test_comme_macos_suit_une_langue_traduite(monkeypatch):
     _mac_en(monkeypatch, "it-CH")
     choix_langue.appliquer("")
     assert textes.langue() == "it" and not choix_langue.sans_table("")
-    _mac_en(monkeypatch, "pt-BR")
+
+
+@pytest.mark.parametrize("code", ["pt-BR", "ja-JP"])
+def test_une_langue_sans_traduction_donne_l_anglais(monkeypatch, code):
+    _mac_en(monkeypatch, code)
     choix_langue.appliquer("")
-    assert textes.langue() == textes.REPLI and choix_langue.sans_table("")
+    assert textes.langue() == "en" and choix_langue.sans_table("")
+    assert textes.t("MenuAccueil") == textes.LANGUES["en"]["MenuAccueil"]
+
+
+@pytest.mark.parametrize("douze, attendue", [(True, "9:40 PM"), (False, "21:40")])
+def test_le_repli_suit_l_horloge_du_mac(monkeypatch, douze, attendue):
+    _mac_en(monkeypatch, "pt-PT")
+    monkeypatch.setattr(textes, "douze_heures_du_mac", lambda: douze)
+    choix_langue.appliquer("")
+    assert textes.heure(datetime(2026, 1, 5, 21, 40)) == attendue
+
+
+def test_le_journal_reste_en_francais_sur_un_mac_sans_traduction(monkeypatch):
+    _mac_en(monkeypatch, "ja-JP")
+    choix_langue.appliquer("")
+    journal.ecrire("Fermé", "Notes", textes.fr("JdActive"))
+    assert textes.fr("JdActive") == textes.LANGUES["fr"]["JdActive"]
+    ligne = journal.chemin().read_text(encoding="utf-8-sig").splitlines()[-1]
+    assert ligne.endswith("Fermé         Notes : " + textes.LANGUES["fr"]["JdActive"])
 
 
 def test_le_choix_l_emporte_sur_le_mac(monkeypatch):

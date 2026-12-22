@@ -20,13 +20,14 @@ from .langues import fr as francais
 
 LANGUES = {"fr": francais.TABLE, "en": en.TABLE, "de": de.TABLE, "es": es.TABLE, "it": it.TABLE}
 REFERENCE = "fr"   # la langue du journal et des fichiers : elle ne change pas
-# Langue affichée quand celle du Mac n'est pas traduite (portugais, japonais). À changer ici seulement.
-REPLI = "fr"
+# Langue affichée quand celle du Mac n'est pas traduite (portugais, japonais). La phrase des Réglages
+# MacRglLangueSansD la nomme : la changer avec.
+REPLI = "en"
 # Forcer une langue sans toucher à celle du Mac (essais, images de la CI), comme sous Windows.
 VARIABLE_ESSAI = "RAMWATCH_LANGUE"
 
 _langue = REFERENCE   # tant que rien n'est choisi (essais, outils)
-_douze_heures = False   # seul l'anglais suit le réglage d'horloge du Mac
+_douze_heures = False   # seul l'anglais (choisi ou de repli) suit le réglage d'horloge du Mac
 
 
 def langue() -> str:
@@ -57,7 +58,8 @@ def langue_du_mac() -> str:
     return str(preferees[0]) if preferees else REPLI
 
 
-def _douze_heures_du_mac() -> bool:
+def douze_heures_du_mac() -> bool:
+    """Vrai si le Mac affiche l'heure sur 12 heures. Hors du Mac : faux."""
     if sys.platform != "darwin":
         return False
     from Foundation import NSDateFormatter, NSLocale
@@ -73,7 +75,7 @@ def detecter(choix: str = "") -> None:
     if forcee:
         choisir(forcee)
         return
-    choisir(choix or langue_du_mac(), _douze_heures_du_mac())
+    choisir(choix or langue_du_mac(), douze_heures_du_mac())
 
 
 def dire(code: str | None, cle: str, *args) -> str:

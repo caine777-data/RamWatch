@@ -630,7 +630,7 @@ TABLE: dict[str, str] = {
     "RglLangue": "Language",
     "MacRglLangueMacos": "Same as macOS",
     "MacRglLangueAutoD": "Follows the macOS language.",
-    "MacRglLangueSansD": "The macOS language is not available yet: RamWatch is shown in French.",
+    "MacRglLangueSansD": "The macOS language is not available yet: RamWatch is shown in English.",
     "MacRglLangueFixeD": "Stays the same, even if macOS changes language.",
     "MacRglLangueAdminD": "Dialogs where macOS asks for your permission stay in the macOS language.",
 }
