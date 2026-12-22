@@ -277,7 +277,7 @@ TABLE: dict[str, str] = {
     "PanFermeture": "Schließt sich… {0} s",
     "PanFerme": "Geschlossen · {0} freigegeben",
     "MacPanForce": "Erzwungen · {0} freigegeben",
-    "PanNeSeFermePas": "Schließt sich nicht: Muss noch etwas gespeichert werden?",
+    "PanNeSeFermePas": "Bleibt offen: Noch etwas zu speichern?",
     # --- modejeu.py ---
     "JeuRelance": "Spiel beendet. Wieder geöffnet: {0}.",
 
@@ -295,7 +295,7 @@ TABLE: dict[str, str] = {
     "MacAccHibouVeille": "Die Eule wacht",
     "MacAccMemoireLibre": "Freier Speicher: {0}\u00a0% von {1}",
     "MacAccPression": "Speicherdruck: {0} ({1}\u00a0%)",
-    "MacAccPressionAide": "Je höher er steigt, desto mehr schreibt macOS auf die Festplatte und wird langsamer.",
+    "MacAccPressionAide": "Je höher, desto mehr schreibt macOS auf die Festplatte und bremst.",
     "MacAccSwap": "Swap verwendet: {0}",
     "MacAccProcesseur": "Prozessor: {0}\u00a0%",
     "MacAccCeQuiPese": "Was belastet",
