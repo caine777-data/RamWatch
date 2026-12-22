@@ -102,9 +102,13 @@ class PageDemarrage(Page):
         yc = self._dormantes_carte(gauche, yc, l_carte)
         self.fin_defilement(yc)
 
-    def _sous_titre_carte(self, titre: str, chaine: str, cx: float, cy: float) -> None:
+    def _sous_titre_carte(self, titre: str, chaine: str, cx: float, cy: float, limite: float | None = None) -> None:
+        """Écrit à la suite du titre ; avec une limite (un bouton à droite), passe à la ligne avant elle."""
         apres = cx + 16 + self.largeur_texte(titre, TITRE_CARTE, gras=True) + 8
-        self.texte(chaine, apres, cy + 16, DETAIL, self.p["texte_second"])
+        if limite is None:
+            self.texte(chaine, apres, cy + 16, DETAIL, self.p["texte_second"])
+        else:
+            self.paragraphe(chaine, apres, cy + 16, limite - apres, DETAIL, self.p["texte_second"])
 
     # --- Carte 1 : le dernier démarrage ---------------------------------------------------------
 
@@ -202,13 +206,13 @@ class PageDemarrage(Page):
         d = self._suivi.donnees
         couts = bool(d.couts)
         total = sum(lg.octets for lg in lignes if lg.entree.actif and lg.octets > 0)
+        bouton = textes.t("MacDemBoutonReglages")
+        x_bouton = cx + cw - 16 - (self.largeur_texte(bouton, 12.5) + 28)
         if lignes:
             mesure = (textes.t("MacDemMesuresLe", quand_lisible(d.date_couts)) if couts
                       else textes.t("MacDemMesuresMaintenant"))
-            self._sous_titre_carte(titre, textes.t("MacDemTotal", taille(total), mesure), cx, cy)
-        bouton = textes.t("MacDemBoutonReglages")
-        self.bouton("dem:reglages", bouton, cx + cw - 16 - (self.largeur_texte(bouton, 12.5) + 28), cy + 10,
-                    clic=lambda: _ouvrir(REGLAGES_OUVERTURE))
+            self._sous_titre_carte(titre, textes.t("MacDemTotal", taille(total), mesure), cx, cy, x_bouton - 8)
+        self.bouton("dem:reglages", bouton, x_bouton, cy + 10, clic=lambda: _ouvrir(REGLAGES_OUVERTURE))
 
         ry = cy + 52
         if not lignes:

@@ -15,7 +15,10 @@ import types
 
 # Mesure approchée d'un texte : la mise en page en dépend (retour des puces, étiquettes qui se
 # chevauchent), il faut seulement qu'elle soit la même d'un relevé à l'autre.
-CHASSE = 0.55
+# Largeur moyenne d'un caractère de la police de macOS, mesurée sur les images de la machine Mac.
+# Des pages choisissent leur mise en page d'après la largeur d'un texte : elles doivent décider ici
+# comme sur un Mac.
+CHASSE = 0.46
 INTERLIGNE = 1.25
 
 

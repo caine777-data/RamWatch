@@ -216,7 +216,7 @@ class PageDisque(Page):
         elif not categories:
             corps = 30
         else:
-            corps = len(categories) * HAUTEUR_RANGEE
+            corps = sum(self._hauteur_rangee(c, cx, cw) for c in categories)
         cumul = d.recupere_ce_mois > 0
         ch = 46 + corps + 12 + h_pied + (26 if cumul else 0) + 14
         self.carte(cx, cy, cw, ch, titre)
@@ -232,7 +232,7 @@ class PageDisque(Page):
                 self._sous_titre_carte(titre, textes.t("DsqARecuperer", taille(total)), cx, cy)
             for c in categories:
                 self._rangee(c, cx, ry, cw)
-                ry += HAUTEUR_RANGEE
+                ry += self._hauteur_rangee(c, cx, cw)
         ry = cy + 46 + corps
         self.paragraphe(pied, cx + 16, ry + 12, cw - 32, DETAIL, p["texte_second"])
         if cumul:
@@ -242,6 +242,34 @@ class PageDisque(Page):
             self.texte(textes.t("DsqAvantApres"), cx + 16 + l_montant + 8, yb, DETAIL, p["texte_second"])
         return cy + ch
 
+    def _confirmation(self, c: CategorieMenage, cx: float, cw: float) -> tuple[float, float, bool]:
+        """Bords gauches des boutons Annuler et Confirmer, et vrai si la question tient à leur gauche."""
+        annuler = cx + cw - 16 - (self.largeur_texte(textes.t("DsqAnnuler"), 12.5) + 28)
+        confirmer = annuler - 8 - (self.largeur_texte(textes.t("DsqConfirmer"), 12.5) + 28)
+        question = self.largeur_texte(textes.t("MacDsqViderDefinitivement"), DETAIL)
+        # La colonne des tailles finit à 55 % de la carte : au-delà, la question la recouvrirait.
+        return annuler, confirmer, confirmer - 10 - question >= cx + cw * 0.55 + 10
+
+    def _seconde_ligne(self, c: CategorieMenage, cx: float, cw: float) -> tuple[str, int]:
+        """Ce qu'on écrit sous le nom d'une catégorie, et sa couleur."""
+        p = self.p
+        # Question trop longue pour tenir près des boutons (espagnol, italien) : elle prend cette ligne.
+        if self._a_confirmer == c.id and self._en_cours != c.id and not self._confirmation(c, cx, cw)[2]:
+            return textes.t("MacDsqViderDefinitivement"), p["ambre_texte"]
+        if c.outil_introuvable:
+            return textes.t("MacDsqOutilIntrouvable", c.outil_introuvable), p["texte_second"]
+        message = self._resultats.get(c.id)
+        resultat = message() if message else None
+        return (resultat, p["or_texte"]) if resultat else (c.explication, p["texte_second"])
+
+    def _largeur_seconde(self, cx: float, cw: float) -> float:
+        return cx + cw * 0.55 - (cx + 24) - 70
+
+    def _hauteur_rangee(self, c: CategorieMenage, cx: float, cw: float) -> float:
+        """La rangée grandit quand sa seconde ligne en prend deux : les traductions sont plus longues."""
+        seconde = self._seconde_ligne(c, cx, cw)[0]
+        return max(HAUTEUR_RANGEE, 33 + self.hauteur_paragraphe(seconde, self._largeur_seconde(cx, cw), DETAIL))
+
     def _rangee(self, c: CategorieMenage, cx: float, ry: float, cw: float) -> None:
         p = self.p
         self.ligne(cx + 16, ry, cx + cw - 16, ry, p["nuit700"])
@@ -249,13 +277,8 @@ class PageDisque(Page):
         x_taille = cx + cw * 0.55
         x_nom = cx + 24
         self.texte_coupe(c.nom, x_nom, ry + 8, x_taille - x_nom - 80, COURANT, p["texte"], gras=True)
-        message = self._resultats.get(c.id)
-        resultat = message() if message else None
-        if c.outil_introuvable:
-            seconde, encre = textes.t("MacDsqOutilIntrouvable", c.outil_introuvable), p["texte_second"]
-        else:
-            seconde, encre = (resultat, p["or_texte"]) if resultat else (c.explication, p["texte_second"])
-        self.texte_coupe(seconde, x_nom, ry + 27, x_taille - x_nom - 70, DETAIL, encre)
+        seconde, encre = self._seconde_ligne(c, cx, cw)
+        self.paragraphe(seconde, x_nom, ry + 27, self._largeur_seconde(cx, cw), DETAIL, encre)
         inconnue = c.octets is None
         self.texte_a_droite(textes.t("DsqAVoir") if inconnue else taille(c.octets), x_taille, ry + 16, COURANT,
                             p["texte_second"] if inconnue else p["texte"], chiffres=True)
@@ -269,14 +292,13 @@ class PageDisque(Page):
         libre = self._en_cours is None
         if self._a_confirmer == c.id:
             # Confirmation sur la ligne même (cahier § 5.15) : jamais de vidage sur un seul clic.
-            annuler, confirmer = textes.t("DsqAnnuler"), textes.t("DsqConfirmer")
-            l_annuler = self.largeur_texte(annuler, 12.5) + 28
-            self.bouton("men:non", annuler, droite - l_annuler, y_bouton, clic=self._annuler)
-            l_confirmer = self.largeur_texte(confirmer, 12.5) + 28
-            x_confirmer = droite - l_annuler - 8 - l_confirmer
-            self.bouton("men:oui", confirmer, x_confirmer, y_bouton, principal=True, actif=libre,
+            x_annuler, x_confirmer, question_tient = self._confirmation(c, cx, cw)
+            self.bouton("men:non", textes.t("DsqAnnuler"), x_annuler, y_bouton, clic=self._annuler)
+            self.bouton("men:oui", textes.t("DsqConfirmer"), x_confirmer, y_bouton, principal=True, actif=libre,
                         clic=lambda: self._lancer(c))
-            self.texte_a_droite(textes.t("MacDsqViderDefinitivement"), x_confirmer - 10, ry + 17, DETAIL, p["ambre_texte"])
+            if question_tient:
+                self.texte_a_droite(textes.t("MacDsqViderDefinitivement"), x_confirmer - 10, ry + 17, DETAIL,
+                                    p["ambre_texte"])
             return
         l_bouton = self.largeur_texte(c.bouton, 12.5) + 28
         self.bouton("men:" + c.id, c.bouton, droite - l_bouton, y_bouton, actif=libre, clic=lambda: self._choisir(c))

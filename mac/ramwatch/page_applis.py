@@ -23,7 +23,7 @@ from . import horloge, journal, textes
 from .detecteurs import DetecteurEmballes
 from .fermetures import FERMETURE, FERME, RESISTE
 from .groupes import NOM_RAMWATCH, Groupe
-from .pages import BOUTON, COURANT, DETAIL, ECART, MARGE, TITRE_CARTE, Donnees, Page
+from .pages import BOUTON, COURANT, DETAIL, ECART, MARGE, PETIT, TITRE_CARTE, Donnees, Page
 
 HAUTEUR_RANGEE = 30
 HAUTEUR_ACTIONS = 116
@@ -33,6 +33,7 @@ DUREE_MESSAGE = timedelta(seconds=8)
 DUREE_EMBALLEE_MENTION = timedelta(minutes=1)  # seuil d'affichage de « emballée » dans la colonne d'état
 LARGEUR_ETAT = 190
 LARGEUR_COLONNE = 90
+SEPARATEUR = " · "   # entre les deux mentions de la dernière colonne
 
 # Colonnes triables.
 TRI_APPLI, TRI_MEMOIRE, TRI_PROCESSEUR, TRI_INACTIVITE = "appli", "memoire", "processeur", "inactivite"
@@ -133,7 +134,7 @@ class PageApplis(Page):
             mentions.append(textes.t("ApplJamaisFermee"))
         elif self.d.reglages.est_sacrifiable(g.nom):
             mentions.append(textes.t("ApplSacrifiable"))
-        return " · ".join(mentions[:2]), alerte
+        return SEPARATEUR.join(mentions[:2]), alerte
 
     def _pourcent(self, g: Groupe) -> str:
         pourcent = 100 * g.coeurs / self._nb_coeurs
@@ -224,8 +225,15 @@ class PageApplis(Page):
         inactif = textes.t("FmtActif") if g.inactivite.total_seconds() < 60 else fmt.duree(g.inactivite)
         self.texte_a_droite(inactif, x_inactivite, y_texte, COURANT, p["texte_second"], chiffres=True)
         etat, alerte = self._mentions(g)
-        self.texte_coupe(etat, x_etat, y_texte, max(0.0, x + largeur - x_etat - 4), COURANT,
-                         p["ambre_texte"] if alerte else p["texte_second"])
+        encre = p["ambre_texte"] if alerte else p["texte_second"]
+        l_etat = max(0.0, x + largeur - x_etat)
+        mentions = etat.split(SEPARATEUR)
+        if len(mentions) > 1 and self.largeur_texte(etat, COURANT) > l_etat:
+            # Une par ligne : en espagnol ou en allemand, les deux ne tiennent pas côte à côte.
+            for rang, mention in enumerate(mentions):
+                self.texte_coupe(mention, x_etat, y + 1 + 13 * rang, l_etat, PETIT, encre)
+        else:
+            self.texte_coupe(etat, x_etat, y_texte, l_etat, COURANT, encre)
 
         nom = g.nom
         self.cliquable(ident, x, y, largeur, hauteur, lambda: self._choisir(nom))
