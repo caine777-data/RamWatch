@@ -20,6 +20,16 @@ def chemin() -> Path:
     return chemins.fichier(NOM_FICHIER)
 
 
+# Actions plus larges que la colonne : dans le fichier elles touchent l'appli, sans espace entre les deux.
+ACTIONS_LONGUES = ("Ménage du disque", "Veilleur du disque")
+
+
+def couper(reste: str) -> tuple[str, str]:
+    """Sépare l'action de « appli : détail » dans ce qui suit l'horodatage d'une ligne."""
+    largeur = next((len(a) for a in ACTIONS_LONGUES if reste.startswith(a)), LARGEUR_ACTION)
+    return reste[:largeur].strip(), reste[largeur:]
+
+
 def ecrire(action: str, appli: str, detail: str = "") -> None:
     """Ajoute une ligne. Une écriture impossible perd la ligne, jamais l'action elle-même."""
     ligne = horloge.maintenant().strftime(FORMAT_DATE) + "  " + action.ljust(LARGEUR_ACTION) + appli

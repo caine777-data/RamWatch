@@ -47,8 +47,6 @@ NIVEAU_FENETRE_STATUT = 25       # NSStatusWindowLevel : au-dessus des fenêtres
 MASQUE_CLICS = (1 << 1) | (1 << 3)  # NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown
 TOUCHE_ECHAP = 53
 MASQUE_TOUCHE = 1 << 10          # NSEventMaskKeyDown
-# Actions plus larges que la colonne du journal : elles touchent l'appli, sans espace entre les deux.
-ACTIONS_LONGUES = ("Ménage du disque", "Veilleur du disque")
 
 
 def theme_clair(reglages: Reglages) -> bool:
@@ -72,13 +70,12 @@ def _apercu(ligne: str) -> str:
         except ValueError:
             pass  # ligne ajoutée à la main ou tronquée : montrée telle quelle
         else:
-            reste = ligne[21:]
-            coupe = next((len(a) for a in ACTIONS_LONGUES if reste.startswith(a)), journal.LARGEUR_ACTION)
-            appli, _, detail = reste[coupe:].partition(" : ")
+            action, reste = journal.couper(ligne[21:])
+            appli, _, detail = reste.partition(" : ")
             appli = textes_journal.nom_appli(appli.strip())
             if detail:
                 appli = textes.t("FaitAppliDetail", appli,textes_journal.nom_detail(detail.strip()))
-            action = textes_journal.nom_action(reste[:coupe].strip())
+            action = textes_journal.nom_action(action)
             return " ".join(f"{textes.heure(quand)} {action} {appli}".split())
     return " ".join((ligne[11:16] + "  " + ligne[21:]).split())
 

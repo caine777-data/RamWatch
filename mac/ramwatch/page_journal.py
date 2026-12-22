@@ -48,15 +48,8 @@ def lire_entree(ligne: str) -> Entree | None:
         jour = datetime.strptime(ligne[:10], FORMAT_JOUR).date()
     except ValueError:
         return None
-    reste = ligne[DEBUT_ACTION:]
-    # L'action occupe 14 caractères (journal.LARGEUR_ACTION), le reste est l'appli et le détail.
-    court = len(reste) <= journal.LARGEUR_ACTION
-    return Entree(
-        jour=jour,
-        heure=ligne[11:16],
-        action=(reste if court else reste[:journal.LARGEUR_ACTION]).strip(),
-        texte="" if court else reste[journal.LARGEUR_ACTION:].strip(),
-    )
+    action, texte = journal.couper(ligne[DEBUT_ACTION:])
+    return Entree(jour=jour, heure=ligne[11:16], action=action, texte=texte.strip())
 
 
 def nom_du_jour(jour: date, aujourdhui: date) -> str:
@@ -83,6 +76,8 @@ def redire(action: str, texte: str) -> tuple[str, str]:
 
     En français, textes_journal rend les valeurs stockées : la ligne ressort au caractère près.
     """
+    if texte.startswith(": "):  # action longue sans appli : il ne reste que le détail
+        return textes_journal.nom_action(action), textes_journal.nom_detail(texte[2:])
     appli, deux_points, detail = texte.partition(" : ")
     redit = textes_journal.nom_appli(appli)
     if deux_points:

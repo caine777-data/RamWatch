@@ -190,10 +190,8 @@ class PageAccueil(Page):
             # « 2026-11-07 10:12:03  Fermé   Safari : … » : l'heure, puis le reste aux espaces resserrés.
             heure, reste = heure_journal(brute[11:16]), brute[21:]
             entree = lire_entree(brute)
-            # Hors du français, la ligne est redite si l'action tient dans sa colonne : une action plus longue
-            # (collée à l'appli) ne se découpe pas sans la couper en deux, elle reste telle qu'elle est écrite.
-            colonne_separee = brute[21 + journal.LARGEUR_ACTION - 1:21 + journal.LARGEUR_ACTION] == " "
-            if textes.langue() != textes.REFERENCE and entree is not None and colonne_separee:
+            # En français, la ligne reste telle qu'elle est écrite ; ailleurs elle est redite.
+            if textes.langue() != textes.REFERENCE and entree is not None:
                 reste = " ".join(redire(entree.action, entree.texte))
             reste = " ".join(reste.split())
             self.texte(heure, x + 16, ligne_y, DETAIL + 0.5, self.p["texte_second"], chiffres=True)
