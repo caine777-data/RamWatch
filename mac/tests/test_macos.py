@@ -3,11 +3,14 @@ Tests qui demandent un vrai macOS : lecture du système et rendu de l'interface.
 
 Ils tournent sur la CI (runner macos-latest, puce Apple) et sont sautés ailleurs. Le rendu
 du panneau et de l'icône est enregistré en PNG dans RAMWATCH_CAPTURES (artefact de la CI) :
-c'est ce qui permet de vérifier le dessin sans Mac sous la main.
+c'est ce qui permet de vérifier le dessin sans Mac sous la main. La CI rejoue ce fichier dans
+chaque langue (RAMWATCH_LANGUE), avec un dossier de captures par langue.
 """
 
+import json
 import os
 import struct
+import subprocess
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -15,7 +18,17 @@ from pathlib import Path
 import pytest
 from conftest import MO, groupe
 
+from ramwatch import textes
+
 macos = pytest.mark.skipif(sys.platform != "darwin", reason="lecture du système et AppKit : macOS seulement")
+
+
+@pytest.fixture(autouse=True)
+def langue_du_passage():
+    """La langue des captures : celle que la CI demande, le français sinon (jamais celle du runner)."""
+    textes.choisir(os.environ.get(textes.VARIABLE_ESSAI) or textes.REFERENCE)
+    yield
+    textes.choisir(textes.REFERENCE)
 
 
 def test_le_swap_se_decode_depuis_la_structure_du_noyau():
@@ -406,3 +419,54 @@ def test_les_pages_demarrage_et_disque_se_dessinent(appkit, tmp_path, theme):
             pass
         sortie = dossier_captures(tmp_path) / f"fenetre-09-{nom.lower().replace('é', 'e')}-bas-{theme.lower()}.png"
         fenetre.capturer(str(sortie), nom)
+
+# --- Langue et horloge lues dans macOS --------------------------------------------------
+
+# Joué dans un processus à part : macOS lit ses préférences une fois, et accepte qu'on les
+# impose en arguments (« -AppleLanguages (de-DE) »), sans toucher aux réglages de la machine.
+_LECTURE = """
+import json
+from datetime import datetime
+from Foundation import NSLocale
+from ramwatch import textes
+textes.detecter()
+print(json.dumps({"preferees": [str(c) for c in NSLocale.preferredLanguages()][:3], "du_mac": textes.langue_du_mac(),
+                  "affichee": textes.langue(), "douze_heures": textes.douze_heures_du_mac(),
+                  "heure": textes.heure(datetime(2026, 1, 5, 21, 40))}, ensure_ascii=False))
+"""
+
+
+def _lire_macos(*arguments: str) -> dict:
+    environnement = {c: v for c, v in os.environ.items() if c != textes.VARIABLE_ESSAI}
+    fait = subprocess.run([sys.executable, "-c", _LECTURE, *arguments], cwd=Path(__file__).resolve().parent.parent,
+                          env=environnement, capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
+    assert fait.returncode == 0, fait.stderr[-4000:]
+    return json.loads(fait.stdout.strip().splitlines()[-1])
+
+
+@macos
+def test_ce_que_detecter_lit_sur_ce_mac(capsys):
+    lu = _lire_macos()
+    with capsys.disabled():
+        print(f"\n  detecter sur ce Mac, sans rien imposer : {lu}")
+    assert lu["affichee"] in textes.LANGUES
+
+
+@macos
+@pytest.mark.parametrize("langue,region,affichee,heure", [
+    ("fr-FR", "fr_FR", "fr", "21:40"),
+    ("en-US", "en_US", "en", "9:40 PM"),
+    ("en-GB", "en_GB", "en", "21:40"),
+    ("de-DE", "de_DE", "de", "21:40"),
+    ("es-ES", "es_ES", "es", "21:40"),
+    ("it-IT", "it_IT", "it", "21:40"),
+    ("pt-BR", "pt_BR", "en", "21:40"),
+    ("ja-JP", "ja_JP", "en", "21:40"),
+    ("pt-BR", "en_US", "en", "9:40 PM"),   # langue non traduite sur un Mac réglé à l'américaine
+])
+def test_detecter_suit_la_langue_et_l_horloge_de_macos(capsys, langue, region, affichee, heure):
+    lu = _lire_macos("-AppleLanguages", f"({langue})", "-AppleLocale", region)
+    with capsys.disabled():
+        print(f"\n  macOS en {langue}, région {region} : {lu}")
+    assert (lu["affichee"], lu["heure"]) == (affichee, heure)
+
