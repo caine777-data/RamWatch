@@ -14,4 +14,4 @@ Couches :
 
 # Numérotation à part de Windows (0.1, 0.2…), source unique : le workflow mac.yml vérifie
 # qu'un tag mac-vX.Y.Z lui correspond, et PyInstaller la copie dans Info.plist.
-VERSION = "0.10.0"
+VERSION = "0.10.1"
