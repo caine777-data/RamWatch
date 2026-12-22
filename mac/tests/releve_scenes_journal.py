@@ -324,7 +324,7 @@ def veilleur(m):
 # des données françaises enregistrées ; à l'écran, la traduction devra les redire à l'identique.
 _HAUSSE = "pression mémoire élevée (76 %)"
 CATALOGUE = (
-    ("Démarrage", "RamWatch", "version Mac 0.9.0"), ("Démarrage", "RamWatch", "ouverture à la connexion activée"),
+    ("Démarrage", "RamWatch", "version Mac <version>"), ("Démarrage", "RamWatch", "ouverture à la connexion activée"),
     ("Démarrage", "RamWatch", "ouverture à la connexion désactivée"), ("Démarrage", "macOS", "Mac utilisable en 45 s"),
     ("Démarrage", "macOS", "Mac pas encore calme après 10 min"), ("Démarrage", "Discord", "ne démarre plus avec la session"),
     ("Démarrage", "Discord", "remis au démarrage"), ("Démarrage", "Discord", "modification refusée par macOS"),
