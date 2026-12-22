@@ -15,7 +15,7 @@ Tout le dessin passe par les aides de pages.Page ; aucune vue AppKit propre.
 
 from collections.abc import Callable
 
-from . import VERSION, charte, demarrage, journal
+from . import VERSION, charte, demarrage, journal, textes
 from .groupes import NOM_RAMWATCH
 from .menus import Menu
 from .pages import BOUTON, COURANT, DETAIL, ECART, MARGE, Donnees, Page
@@ -33,9 +33,9 @@ PAS_LIGNE_PUCES = 36
 # Les trois seuils que le Mac utilise (RamOrange, RamRouge, InactiviteMin) : « Rétablir » ne touche qu'à eux.
 CHAMPS_MAC = ("RamOrange", "RamRouge", "InactiviteMin")
 
-EXPLICATION_SEUILS = ("Les deux premiers seuils sont la part de mémoire libre sous laquelle RamWatch passe à l'orange puis "
-                      "au rouge. Sur Mac, la pression mémoire de macOS décide aussi du niveau : le plus sévère des deux "
-                      "l'emporte.")
+# reglages.json garde le nom français du thème dans toutes les langues : on ne le traduit qu'à l'affichage.
+CLES_THEMES = {charte.THEME_AUTO: "RglThemeAuto", charte.THEME_CLAIR: "RglThemeClair",
+               charte.THEME_SOMBRE: "RglThemeSombre"}
 
 
 class PageReglages(Page):
@@ -43,7 +43,7 @@ class PageReglages(Page):
 
     def __init__(self, donnees: Donnees) -> None:
         super().__init__(donnees)
-        self._erreur_demarrage = ""   # dernier échec d'écriture du LaunchAgent, montré sous l'interrupteur
+        self._erreur_demarrage = ""   # clé du dernier échec d'écriture du LaunchAgent, montré sous l'interrupteur
 
     @property
     def _r(self):
@@ -55,8 +55,8 @@ class PageReglages(Page):
 
     def dessiner_page(self, x: float, y: float, largeur: float, hauteur: float) -> None:
         gauche, largeur_utile = x + MARGE, largeur - 2 * MARGE
-        apres_titre = self.titre_page(self.titre, gauche, y + 20)
-        self.texte("Chaque changement s'enregistre aussitôt.", apres_titre, y + 27, BOUTON, self.p["texte_second"])
+        apres_titre = self.titre_page(textes.t("RglTitre"), gauche, y + 20)
+        self.texte(textes.t("RglSousTitre"), apres_titre, y + 27, BOUTON, self.p["texte_second"])
 
         haut = y + HAUT_ZONE
         pos = self.debut_defilement(gauche, haut, largeur_utile, max(0.0, y + hauteur - MARGE - haut))
@@ -71,23 +71,20 @@ class PageReglages(Page):
 
     def _dessiner_general(self, x: float, y: float, largeur: float) -> float:
         hauteur = 48 + 4 * HAUTEUR_LIGNE_REGLAGE
-        self.carte(x, y, largeur, hauteur, "Général")
+        self.carte(x, y, largeur, hauteur, textes.t("RglGeneral"))
         pos = y + 48
         installee = demarrage.executable_appli() is not None
         if self._erreur_demarrage:
-            explication = self._erreur_demarrage
-        elif installee:
-            explication = "RamWatch s'ouvre dans la barre des menus à chaque connexion."
+            explication = textes.t(self._erreur_demarrage)
         else:
-            explication = "Disponible dans l'appli RamWatch installée, pas en lançant le code source."
-        pos = self._ligne_interrupteur("demarrage", x, pos, largeur, "Ouvrir à la connexion", explication,
+            explication = textes.t("MacRglBarreMenus" if installee else "MacRglPasInstallee")
+        pos = self._ligne_interrupteur("demarrage", x, pos, largeur, textes.t("MacRglOuvrirConnexion"), explication,
                                        demarrage.est_actif(), self._basculer_demarrage if installee else None,
                                        erreur=bool(self._erreur_demarrage))
-        pos = self._ligne_interrupteur("auto", x, pos, largeur, "Mode automatique",
-                                       "Ferme les applis inactives quand la mémoire sature.",
+        pos = self._ligne_interrupteur("auto", x, pos, largeur, textes.t("RglAuto"), textes.t("MacRglAutoAide"),
                                        self._r.mode_auto, self.d.basculer_mode_auto)
-        pos = self._ligne_interrupteur("efficacite", x, pos, largeur, "Mode efficacité",
-                                       "Pendant un jeu ou une tâche lourde, ralentit les applis endormies en arrière-plan.",
+        pos = self._ligne_interrupteur("efficacite", x, pos, largeur, textes.t("RglEfficacite"),
+                                       textes.t("RglEfficaciteD"),
                                        self._r.mode_efficacite, self._basculer_efficacite)
         self._ligne_theme(x, pos, largeur)
         return y + hauteur
@@ -116,17 +113,18 @@ class PageReglages(Page):
     def _ligne_theme(self, x: float, y: float, largeur: float) -> None:
         """Thème : trois choix côte à côte à droite, celui en cours en vert comme un interrupteur actif."""
         p = self.p
-        self.texte("Thème", x + 16, y + 6, COURANT, p["texte"])
-        self.texte("Automatique suit le mode clair ou sombre de macOS.", x + 16, y + 27, DETAIL, p["texte_second"])
+        self.texte(textes.t("RglTheme"), x + 16, y + 6, COURANT, p["texte"])
+        self.texte(textes.t("MacRglThemeAide"), x + 16, y + 27, DETAIL, p["texte_second"])
         choix = (charte.THEME_AUTO, charte.THEME_CLAIR, charte.THEME_SOMBRE)
-        largeurs = [self.largeur_texte(c, BOUTON) + 24 for c in choix]
+        libelles = [textes.t(CLES_THEMES[c]) for c in choix]
+        largeurs = [self.largeur_texte(libelle, BOUTON) + 24 for libelle in libelles]
         pos = x + largeur - 16 - sum(largeurs) - 4 * (len(choix) - 1)
-        for valeur, larg in zip(choix, largeurs, strict=True):
+        for valeur, libelle, larg in zip(choix, libelles, largeurs, strict=True):
             ident = "theme:" + valeur
             actif = self._r.theme == valeur
             fond = charte.VERT_VEILLEUR if actif else (p["nuit600"] if self.survol == ident else p["nuit700"])
             self.remplir(pos, y + 10, larg, HAUTEUR_PUCE, 15, fond)
-            self.texte_coupe(valeur, pos, y + 17, larg, BOUTON, charte.ENCRE_APLAT if actif else p["texte"], centre=True)
+            self.texte_coupe(libelle, pos, y + 17, larg, BOUTON, charte.ENCRE_APLAT if actif else p["texte"], centre=True)
             if not actif:
                 self.cliquable(ident, pos, y + 10, larg, HAUTEUR_PUCE, lambda v=valeur: self._choisir_theme(v))
             pos += larg + 4
@@ -144,36 +142,40 @@ class PageReglages(Page):
         try:
             if demarrage.est_actif():
                 demarrage.desactiver()
-                journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion désactivée")
+                journal.ecrire("Démarrage", "RamWatch", textes.fr("JdMacConnexionDesactivee"))
             else:
                 demarrage.activer(demarrage.executable_appli())
-                journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion activée")
+                journal.ecrire("Démarrage", "RamWatch", textes.fr("JdMacConnexionActivee"))
             self._erreur_demarrage = ""
         except OSError:
-            self._erreur_demarrage = "macOS n'a pas permis de modifier l'ouverture à la connexion."
+            self._erreur_demarrage = "MacRglConnexionRefusee"
 
     # --- Seuils --------------------------------------------------------------------------
 
     def _dessiner_seuils(self, x: float, y: float, largeur: float) -> float:
         l_explication = largeur - 32
-        h_explication = self.hauteur_paragraphe(EXPLICATION_SEUILS, l_explication, DETAIL)
+        explication = textes.t("MacRglExplicationSeuils")
+        h_explication = self.hauteur_paragraphe(explication, l_explication, DETAIL)
         haut_bouton = 76 + 2 * 44 + 4 + h_explication + 10
         hauteur = haut_bouton + 32 + 16
-        self.carte(x, y, largeur, hauteur, "Seuils d'alerte")
+        self.carte(x, y, largeur, hauteur, textes.t("RglSeuils"))
         # Deux colonnes (orange, rouge) : la ligne d'inactivité n'utilise que la première.
         x_col = x + largeur - 16 - 2 * LARGEUR_PAS - ECART_COLONNES - 36
         pas_col = LARGEUR_PAS + ECART_COLONNES
-        for i, (nom, aplat) in enumerate((("orange", charte.AMBRE), ("rouge", charte.ROUGE_APLAT))):
+        for i, (cle, aplat) in enumerate((("MacRglOrange", charte.AMBRE), ("MacRglRouge", charte.ROUGE_APLAT))):
+            nom = textes.t(cle)
             debut = x_col + i * pas_col
             xt = debut + (LARGEUR_PAS - self.largeur_texte(nom, DETAIL) - 12) / 2  # pastille + mot, centrés sur la colonne
             self.remplir(xt, y + 52, 8, 8, 4, aplat)
             self.texte(nom, xt + 12, y + 48, DETAIL, self.p["texte_second"])
 
         pos = y + 76
-        pos = self._ligne_seuils(x, x_col, pos, "Mémoire libre", "%", ("RamOrange", "RamRouge"))
-        pos = self._ligne_seuils(x, x_col, pos, "Inactivité avant d'agir", "min", ("InactiviteMin",))
-        self.paragraphe(EXPLICATION_SEUILS, x + 16, pos + 4, l_explication, DETAIL, self.p["texte_second"])
-        self.bouton("retablir", "Rétablir les valeurs conseillées", x + 16, y + haut_bouton, clic=self._retablir_seuils)
+        pos = self._ligne_seuils(x, x_col, pos, textes.t("MacRglMemoireLibre"), "%",
+                                 ("RamOrange", "RamRouge"))
+        pos = self._ligne_seuils(x, x_col, pos, textes.t("RglInactivite"), textes.t("MacRglMinutes"),
+                                 ("InactiviteMin",))
+        self.paragraphe(explication, x + 16, pos + 4, l_explication, DETAIL, self.p["texte_second"])
+        self.bouton("retablir", textes.t("RglRetablir"), x + 16, y + haut_bouton, clic=self._retablir_seuils)
         return y + hauteur
 
     def _ligne_seuils(self, x: float, x_col: float, y: float, libelle: str, unite: str, champs: tuple[str, ...]) -> float:
@@ -217,19 +219,18 @@ class PageReglages(Page):
         # La hauteur de la carte ne se connaît qu'une fois les puces placées : un premier passage
         # sans dessin la mesure, avec le même code que le second.
         hauteur = self._listes(x, y, largeur, False) - y
-        self.carte(x, y, largeur, hauteur, "Listes")
+        self.carte(x, y, largeur, hauteur, textes.t("RglListes"))
         self._listes(x, y, largeur, True)
         return y + hauteur
 
     def _listes(self, x: float, y: float, largeur: float, dessiner: bool) -> float:
         r = self._r
         pos = y + 48
-        pos = self._bloc_liste(x, pos, largeur, "Jamais fermer", "Protégées, même quand la mémoire sature.", r.jamais,
+        pos = self._bloc_liste(x, pos, largeur, textes.t("RglJamais"), textes.t("RglJamaisD"), r.jamais,
                                r.retirer_des_listes, r.ajouter_jamais, dessiner)
-        pos = self._bloc_liste(x, pos, largeur, "Fermer sans demander", "Avec un préavis que vous pouvez annuler.",
+        pos = self._bloc_liste(x, pos, largeur, textes.t("RglSansDemander"), textes.t("MacRglSansDemanderAide"),
                                r.sacrifiables, r.retirer_des_listes, r.ajouter_sacrifiable, dessiner)
-        pos = self._bloc_liste(x, pos, largeur, "Applis à mettre de côté",
-                               "Fermées d'un clic, ou pour jouer, puis rouvertes.",
+        pos = self._bloc_liste(x, pos, largeur, textes.t("RglCote"), textes.t("RglCoteD"),
                                r.avant_de_jouer, r.basculer_avant_de_jouer, r.basculer_avant_de_jouer, dessiner)
         return pos + 4
 
@@ -245,7 +246,7 @@ class PageReglages(Page):
             texte = libelles.get(nom, nom) + "  ✕"
             pos_x, pos_y = self._puce(f"puce:{titre}:{nom}", texte, False, debut, pos_x, pos_y, droite, dessiner,
                                       lambda _x, _y, n=nom: retirer(n))
-        pos_x, pos_y = self._puce(f"ajouter:{titre}", "+ Ajouter", True, debut, pos_x, pos_y, droite, dessiner,
+        pos_x, pos_y = self._puce(f"ajouter:{titre}", textes.t("RglAjouter"), True, debut, pos_x, pos_y, droite, dessiner,
                                   lambda ax, ay: self._proposer_ajout(liste, ajouter, ax, ay))
         return pos_y + HAUTEUR_PUCE + 18
 
@@ -281,5 +282,5 @@ class PageReglages(Page):
         for g in candidats:
             menu.element(g.libelle, lambda n=g.nom: ajouter(n))
         if not candidats:
-            menu.element("Aucune autre appli ouverte")  # sans fonction : ligne grisée
+            menu.element(textes.t("RglAucuneAppli"))  # sans fonction : ligne grisée
         self.d.menu_contextuel(menu, x, y)

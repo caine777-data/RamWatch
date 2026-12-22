@@ -10,7 +10,7 @@ force, et la liste à rouvrir survit à RamWatch quitté pendant la partie (0.6)
 
 from collections.abc import Callable
 
-from . import journal
+from . import journal, textes
 from .decote import A_LA_MAIN, AVANT_JEU, MiseDeCote
 from .groupes import Groupe
 from .protections import est_un_jeu
@@ -25,13 +25,13 @@ class ModeJeu:
         """À appeler à chaque relevé."""
         jeu = next((g for g in groupes if est_un_jeu(g)), None)
         if jeu is not None and not self._jeu_precedent:
-            journal.ecrire("Partie", jeu.libelle, "jeu détecté")
+            journal.ecrire("Partie", jeu.libelle, textes.fr("JdJeuDetecte"))
             self._de_cote.mettre_de_cote(groupes, AVANT_JEU)
         if jeu is None and self._jeu_precedent:
-            journal.ecrire("Partie", "jeu", "terminée")
+            journal.ecrire("Partie", textes.fr("JaJeu"), textes.fr("JdPartieTerminee"))
             # Mis de côté à la main avant ou pendant la partie : c'est l'utilisateur qui reprendra.
             if self._de_cote.origine != A_LA_MAIN:
-                relancees = self._de_cote.reprendre(groupes, "après la partie")
+                relancees = self._de_cote.reprendre(groupes, textes.fr("JdApresPartie"))
                 if relancees:
-                    self._notifier("Partie terminée. Relancé : " + ", ".join(relancees) + ".")
+                    self._notifier(textes.t("JeuRelance", ", ".join(relancees)))
         self._jeu_precedent = jeu is not None

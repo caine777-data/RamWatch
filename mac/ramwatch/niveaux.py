@@ -10,6 +10,7 @@ Aucun appel système ici : l'état est rempli par systeme.py (ou par les tests).
 
 from dataclasses import dataclass
 
+from . import textes
 from .seuils import RELEVES_CONFIRMATION, ValeursSeuils
 
 # Valeurs de kern.memorystatus_vm_pressure_level (sys/kern_memorystatus.h).
@@ -19,13 +20,11 @@ PRESSION_CRITIQUE = 4
 
 VERT, ORANGE, ROUGE = 0, 1, 2
 
-_NOMS_PRESSION = {PRESSION_NORMALE: "normale", PRESSION_ELEVEE: "élevée", PRESSION_CRITIQUE: "critique"}
-_CAUSES_COURTES = {VERT: "Tout va bien", ORANGE: "Le Mac ralentit", ROUGE: "Pression critique"}
-_CAUSES = {
-    VERT: "Tout va bien",
-    ORANGE: "Mémoire tendue : le Mac ralentit",
-    ROUGE: "Pression critique : macOS peut fermer des applis",
-}
+# Des clés et non des phrases : la langue se choisit après l'import.
+_NOMS_PRESSION = {PRESSION_NORMALE: "MacNivPressionNormale", PRESSION_ELEVEE: "MacNivPressionElevee",
+                  PRESSION_CRITIQUE: "MacNivPressionCritique"}
+_CAUSES_COURTES = {VERT: "MacNivToutVaBien", ORANGE: "MacNivCourtOrange", ROUGE: "MacNivCourtRouge"}
+_CAUSES = {VERT: "MacNivToutVaBien", ORANGE: "MacNivCauseOrange", ROUGE: "MacNivCauseRouge"}
 
 
 @dataclass
@@ -45,7 +44,7 @@ class EtatMemoire:
 
     @property
     def nom_pression(self) -> str:
-        return _NOMS_PRESSION.get(self.pression_noyau, "inconnue")
+        return textes.t(_NOMS_PRESSION.get(self.pression_noyau, "MacNivPressionInconnue"))
 
     def niveau_pression(self) -> int:
         if self.pression_noyau >= PRESSION_CRITIQUE:
@@ -66,10 +65,10 @@ class EtatMemoire:
         return self.niveau(seuils) >= ORANGE
 
     def cause_courte(self, seuils: ValeursSeuils) -> str:
-        return _CAUSES_COURTES[self.niveau(seuils)]
+        return textes.t(_CAUSES_COURTES[self.niveau(seuils)])
 
     def cause(self, seuils: ValeursSeuils) -> str:
-        return _CAUSES[self.niveau(seuils)]
+        return textes.t(_CAUSES[self.niveau(seuils)])
 
 
 class Confirmation:

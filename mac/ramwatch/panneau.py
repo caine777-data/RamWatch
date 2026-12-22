@@ -10,6 +10,7 @@ que sous Windows, en points. Le panneau se ferme au premier clic ailleurs ou sur
 """
 
 from collections.abc import Callable
+from datetime import datetime
 
 import objc
 from AppKit import (
@@ -19,7 +20,7 @@ from AppKit import (
 )
 from Foundation import NSTimer
 
-from . import actions, charte, journal
+from . import actions, charte, journal, textes, textes_journal
 from . import format as fmt
 from .dessin import anneau, couleur, ecrire, rectangle_arrondi
 from .fermetures import FERME, RESISTE, SuiviFermetures
@@ -46,6 +47,8 @@ NIVEAU_FENETRE_STATUT = 25       # NSStatusWindowLevel : au-dessus des fenêtres
 MASQUE_CLICS = (1 << 1) | (1 << 3)  # NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown
 TOUCHE_ECHAP = 53
 MASQUE_TOUCHE = 1 << 10          # NSEventMaskKeyDown
+# Actions plus larges que la colonne du journal : elles touchent l'appli, sans espace entre les deux.
+ACTIONS_LONGUES = ("Ménage du disque", "Veilleur du disque")
 
 
 def theme_clair(reglages: Reglages) -> bool:
@@ -58,6 +61,26 @@ def theme_clair(reglages: Reglages) -> bool:
     apparence = NSApp.effectiveAppearance().bestMatchFromAppearancesWithNames_(
         [NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
     return apparence == NSAppearanceNameAqua
+
+
+def _apercu(ligne: str) -> str:
+    """La dernière ligne du journal pour le pied du panneau : l'heure, puis le reste aux espaces resserrés."""
+    # En français, la ligne stockée est reprise telle quelle : rien n'est découpé ni recomposé.
+    if textes.langue() != textes.REFERENCE:
+        try:
+            quand = datetime.strptime(ligne[:19], journal.FORMAT_DATE)
+        except ValueError:
+            pass  # ligne ajoutée à la main ou tronquée : montrée telle quelle
+        else:
+            reste = ligne[21:]
+            coupe = next((len(a) for a in ACTIONS_LONGUES if reste.startswith(a)), journal.LARGEUR_ACTION)
+            appli, _, detail = reste[coupe:].partition(" : ")
+            appli = textes_journal.nom_appli(appli.strip())
+            if detail:
+                appli = textes.t("FaitAppliDetail", appli,textes_journal.nom_detail(detail.strip()))
+            action = textes_journal.nom_action(reste[:coupe].strip())
+            return " ".join(f"{textes.heure(quand)} {action} {appli}".split())
+    return " ".join((ligne[11:16] + "  " + ligne[21:]).split())
 
 
 class VuePanneau(NSView):
@@ -90,14 +113,14 @@ class VuePanneau(NSView):
         rectangle_arrondi(0.5, 0.5, LARGEUR - 1, HAUTEUR - 1, RAYON_FENETRE, p["nuit700"])
         rectangle_arrondi(1.5, 1.5, LARGEUR - 3, HAUTEUR - 3, RAYON_FENETRE - 1, p["nuit900"])
         if d.etat is None:
-            ecrire("Premier relevé en cours…", MARGE, MARGE, LARGEUR - 2 * MARGE, 13, p["texte_second"])
+            ecrire(textes.t("MacPanPremierReleve"), MARGE, MARGE, LARGEUR - 2 * MARGE, 13, p["texte_second"])
             return
         self._jauge(p)
         self._entete(p)
-        ecrire("Plus gros consommateurs", MARGE + 8, HAUT_LISTE, 200, 11, p["texte_second"])
+        ecrire(textes.t("PanneauConsommateurs"), MARGE + 8, HAUT_LISTE, 200, 11, p["texte_second"])
         lignes = d.lignes()
         if not lignes:
-            ecrire("Aucune appli à montrer.", MARGE + 8, HAUT_LISTE + 30, 260, 12, p["texte_second"])
+            ecrire(textes.t("MacPanAucuneAppli"), MARGE + 8, HAUT_LISTE + 30, 260, 12, p["texte_second"])
         for i, g in enumerate(lignes):
             self._ligne(p, g, i, max(1, lignes[0].octets))
         self._pied(p)
@@ -111,7 +134,7 @@ class VuePanneau(NSView):
                d.etat.pourcent_pression)
         ecrire(str(d.etat.pourcent_pression), MARGE, MARGE + 22, TAILLE_JAUGE, 24, p["texte"],
                gras=True, chiffres=True, centre=True)
-        ecrire("% pression", MARGE, MARGE + 54, TAILLE_JAUGE, 10.5, p["texte_second"], centre=True)
+        ecrire(textes.t("MacPanPourcentPression"), MARGE, MARGE + 54, TAILLE_JAUGE, 10.5, p["texte_second"], centre=True)
 
     @objc.python_method
     def _entete(self, p):
@@ -120,8 +143,8 @@ class VuePanneau(NSView):
         ecrire(d.etat.cause_courte(d.reglages.seuils), x, 20, droite - x, 15,
                charte.texte_niveau(d.niveau, d.clair), gras=True)
         largeur = (droite - x - 6) / 2
-        self._pastille(p, x, 48, largeur, f"{d.etat.libre_pourcent} %", "mémoire libre")
-        self._pastille(p, x + largeur + 6, 48, largeur, fmt.go(d.etat.swap_utilise_octets), "swap utilisé")
+        self._pastille(p, x, 48, largeur, textes.t("FmtPourcent", d.etat.libre_pourcent), textes.t("MacPanMemoireLibre"))
+        self._pastille(p, x + largeur + 6, 48, largeur, fmt.go(d.etat.swap_utilise_octets), textes.t("MacPanSwapUtilise"))
 
     @objc.python_method
     def _pastille(self, p, x, y, largeur, valeur, libelle):
@@ -159,8 +182,8 @@ class VuePanneau(NSView):
     def _marque_liste(self, g: Groupe) -> str:
         r = self.donnees.reglages
         if r.est_jamais(g.nom):
-            return " · jamais fermée"
-        return " · sacrifiable" if r.est_sacrifiable(g.nom) else ""
+            return " · " + textes.t("ApplJamaisFermee")
+        return " · " + textes.t("ApplSacrifiable") if r.est_sacrifiable(g.nom) else ""
 
     @objc.python_method
     def _icone(self, g: Groupe, x, y):
@@ -179,7 +202,7 @@ class VuePanneau(NSView):
         if self._est_survole((x, yb, 30, 30)):
             rectangle_arrondi(x, yb, 30, 30, 8, p["nuit600"])
         ecrire("✕", x, yb + 6, 30, 14, p["texte_second"], centre=True)
-        self.zones.append((x, yb, 30, 30, lambda: self.donnees.fermer(g), f"Fermer {g.libelle}", None))
+        self.zones.append((x, yb, 30, 30, lambda: self.donnees.fermer(g), textes.t("PanFermerAppli", g.libelle), None))
 
     @objc.python_method
     def _bouton_forcer(self, p, g: Groupe, y):
@@ -187,9 +210,9 @@ class VuePanneau(NSView):
         fond = p["nuit600"] if self._est_survole((x, yb, largeur, 24)) else p["nuit900"]
         rectangle_arrondi(x, yb, largeur, 24, 8, p["nuit700"])  # bouton secondaire : contour Nuit 700
         rectangle_arrondi(x + 1, yb + 1, largeur - 2, 22, 7, fond)
-        ecrire("Forcer", x, yb + 4, largeur, 12, p["texte"], centre=True)
+        ecrire(textes.t("PanForcer"), x, yb + 4, largeur, 12, p["texte"], centre=True)
         self.zones.append((x, yb, largeur, 24, lambda: self.donnees.forcer(g),
-                           f"Forcer la fermeture de {g.libelle} : un travail non enregistré sera perdu", None))
+                           textes.t("MacPanForcerBulle", g.libelle), None))
 
     @objc.python_method
     def _pied(self, p):
@@ -197,12 +220,12 @@ class VuePanneau(NSView):
         couleur(p["nuit700"]).setFill()
         NSRectFill(NSMakeRect(MARGE, y, LARGEUR - 2 * MARGE, 1))
         derniere = journal.dernieres_lignes(1)
-        # « 2026-11-07 10:12:03  Fermé   Safari : … » : l'heure et le reste, espaces resserrés.
-        texte = " ".join((derniere[0][11:16] + "  " + derniere[0][21:]).split()) if derniere else "Aucune action pour l'instant."
+        # « 2026-11-07 10:12:03  Fermé   Safari : … », redite dans la langue affichée.
+        texte = _apercu(derniere[0]) if derniere else textes.t("MacPanAucuneAction")
         ecrire(texte, MARGE + 8, y + 12, LARGEUR - 2 * MARGE - 80, 11, p["texte_second"])
         x = LARGEUR - MARGE - 60
-        ecrire("Journal", x, y + 12, 60, 11, p["vert_texte"])
-        self.zones.append((x, y + 6, 60, 26, self.donnees.ouvrir_journal, "Ouvrir le journal complet", None))
+        ecrire(textes.t("MenuJournal"), x, y + 12, 60, 11, p["vert_texte"])
+        self.zones.append((x, y + 6, 60, 26, self.donnees.ouvrir_journal, textes.t("MacPanJournalBulle"), None))
         self._interrupteur(p, y + 40)
 
     @objc.python_method
@@ -211,9 +234,8 @@ class VuePanneau(NSView):
         actif = self.donnees.reglages.mode_auto
         rectangle_arrondi(MARGE + 8, y, 36, 20, 10, charte.VERT_VEILLEUR if actif else p["nuit700"])
         rectangle_arrondi(MARGE + 8 + (18 if actif else 2), y + 2, 16, 16, 8, 0xFFFFFF)
-        ecrire("Mode automatique", MARGE + 54, y + 2, 200, 12, p["texte"])
-        infobulle = ("Désactiver : RamWatch ne fermera plus rien de lui-même" if actif
-                     else "Activer : RamWatch fermera l'appli la plus sacrifiable quand la mémoire manque")
+        ecrire(textes.t("RglAuto"), MARGE + 54, y + 2, 200, 12, p["texte"])
+        infobulle = textes.t("MacPanAutoDesactiver" if actif else "MacPanAutoActiver")
         self.zones.append((MARGE, y - 4, 190, 28, self.donnees.basculer_mode_auto, infobulle, None))
 
     # --- Souris -------------------------------------------------------------------
@@ -323,12 +345,12 @@ class ControleurPanneau:
         """Menu du clic droit sur une ligne : listes « jamais » et « sacrifiable »."""
         r = self.reglages
         menu = Menu()
-        menu.element(f"Ne jamais fermer {g.libelle}", lambda: r.ajouter_jamais(g.nom), coche=r.est_jamais(g.nom))
-        menu.element(f"Fermer {g.libelle} sans demander", lambda: r.ajouter_sacrifiable(g.nom),
+        menu.element(textes.t("MacPanJamais", g.libelle), lambda: r.ajouter_jamais(g.nom), coche=r.est_jamais(g.nom))
+        menu.element(textes.t("MacPanSansDemander", g.libelle), lambda: r.ajouter_sacrifiable(g.nom),
                      coche=r.est_sacrifiable(g.nom))
         if r.est_jamais(g.nom) or r.est_sacrifiable(g.nom):
             menu.separateur()
-            menu.element("Retirer des listes", lambda: r.retirer_des_listes(g.nom))
+            menu.element(textes.t("MacPanRetirer"), lambda: r.retirer_des_listes(g.nom))
         return menu
 
     def _animer(self) -> None:

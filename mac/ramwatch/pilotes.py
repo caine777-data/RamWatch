@@ -30,7 +30,7 @@ from datetime import datetime, timedelta
 import psutil
 
 from . import format as fmt
-from . import historique, horloge, journal
+from . import historique, horloge, journal, textes
 from .groupes import Groupe
 from .seuils import TAILLE_MIN_FERMETURE_OCTETS
 
@@ -544,7 +544,9 @@ class GestionPilotes:
             e.mesure = datetime.max
             e.apres_octets = e.pilote.octets_geres(groupes)
             rendus = max(0, e.avant_octets - e.apres_octets)
-            journal.ecrire("Libéré", e.pilote.nom, f"{fmt.go(rendus)} rendus, {e.pilote.explication}")
+            # explication reste en français : textes_journal reconnaît la ligne entière à l'affichage.
+            journal.ecrire("Libéré", e.pilote.nom,
+                           f"{textes.fr('JdRendus', fmt.go(rendus, 'fr'))}, {e.pilote.explication}")
             historique.gain("Pilote", e.pilote.nom, rendus, True)
 
     def liberer_au_repos(self, groupes: list[Groupe]) -> None:

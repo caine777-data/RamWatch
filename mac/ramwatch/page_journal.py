@@ -12,7 +12,7 @@ import time
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from . import horloge, journal
+from . import horloge, journal, textes, textes_journal
 from .pages import COURANT, BOUTON, MARGE, Donnees, Page
 
 NB_LIGNES = 300          # un peu plus d'une semaine d'activité ordinaire
@@ -30,10 +30,6 @@ DEBUT_ACTION = 21        # « 2026-11-14 10:54:03 » (19 caractères) puis deux 
 REUSSITES = {"fermé", "libéré", "redémarré", "dégonflé", "préparation"}
 ALERTES = {"fuite", "emballé", "inhabituel", "résiste", "échec", "non fermé", "non redémarré", "non relancé", "forcé",
            "sans réponse"}
-
-JOURS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
-MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
-        "décembre")
 
 
 @dataclass
@@ -64,13 +60,34 @@ def lire_entree(ligne: str) -> Entree | None:
 
 
 def nom_du_jour(jour: date, aujourdhui: date) -> str:
-    """« Aujourd'hui », « Hier », sinon « Jeudi 12 novembre » (jours et mois écrits ici : pas de locale à dépendre)."""
+    """« Aujourd'hui », « Hier », sinon « Jeudi 12 novembre » (jours et mois dans la table : pas de locale à dépendre)."""
     ecart = (aujourdhui - jour).days
     if ecart == 0:
-        return "Aujourd'hui"
+        return textes.t("Jour0")
     if ecart == 1:
-        return "Hier"
-    return f"{JOURS[jour.weekday()]} {jour.day} {MOIS[jour.month - 1]}"
+        return textes.t("Jour1")
+    return textes.t("MacJrnDateJour", textes.t(f"MacJrnJour{jour.weekday() + 1}"), jour.day,
+                    textes.t(f"MacJrnMois{jour.month}"))
+
+
+def heure_journal(heure: str) -> str:
+    """L'heure « 10:12 » d'une ligne, comme la langue l'écrit ; une ligne abîmée reste telle quelle."""
+    try:
+        return textes.heure(datetime.fromisoformat(f"{date.min} {heure}"))
+    except ValueError:
+        return heure
+
+
+def redire(action: str, texte: str) -> tuple[str, str]:
+    """L'action et « appli : détail » d'une ligne, redits dans la langue affichée.
+
+    En français, textes_journal rend les valeurs stockées : la ligne ressort au caractère près.
+    """
+    appli, deux_points, detail = texte.partition(" : ")
+    redit = textes_journal.nom_appli(appli)
+    if deux_points:
+        redit = textes.t("FaitAppliDetail", redit, textes_journal.nom_detail(detail))
+    return textes_journal.nom_action(action), redit
 
 
 class PageJournal(Page):
@@ -105,8 +122,8 @@ class PageJournal(Page):
         if not self._lue:
             self.actualiser()  # première image dessinée avant le premier tour du minuteur
         gauche, largeur_utile = x + MARGE, largeur - 2 * MARGE
-        self.titre_page(self.titre, gauche, y + 20)
-        libelle = "Ouvrir le fichier"
+        self.titre_page(textes.t("MenuJournal"), gauche, y + 20)
+        libelle = textes.t("JournalFichier")
         l_bouton = self.largeur_texte(libelle, BOUTON) + 28  # même formule que Page.bouton, pour l'aligner à droite
         self.bouton("fichier", libelle, gauche + largeur_utile - l_bouton, y + 18, clic=self.d.ouvrir_journal)
 
@@ -117,7 +134,7 @@ class PageJournal(Page):
         droite_carte = gauche + largeur_utile
         if not self._entrees:
             self.hibou_vide(gauche + largeur_utile / 2, haut_carte + hauteur_carte / 2 - 70,
-                            "Rien à signaler, le hibou veille.")
+                            textes.t("JournalVide"))
             return
 
         # Zone visible un peu en retrait de la carte pour que le défilement ne morde pas sur ses coins arrondis.
@@ -132,9 +149,10 @@ class PageJournal(Page):
                 self.texte(nom_du_jour(e.jour, aujourdhui), gauche + COL_HEURE, pos + 14, COURANT, self.p["texte"],
                            gras=True)
                 pos += HAUTEUR_JOUR
-            self.texte(e.heure, gauche + COL_HEURE, pos, BOUTON, self.p["texte_second"], chiffres=True)
-            self.texte_coupe(e.action, gauche + COL_ACTION, pos, LARGEUR_COL_ACTION, BOUTON, self._couleur_action(e.action))
+            action, texte = redire(e.action, e.texte)
+            self.texte(heure_journal(e.heure), gauche + COL_HEURE, pos, BOUTON, self.p["texte_second"], chiffres=True)
+            self.texte_coupe(action, gauche + COL_ACTION, pos, LARGEUR_COL_ACTION, BOUTON, self._couleur_action(e.action))
             largeur_texte = max(40.0, droite_carte - 28 - (gauche + COL_TEXTE))
-            self.texte_coupe(e.texte, gauche + COL_TEXTE, pos, largeur_texte, BOUTON, self.p["texte"])
+            self.texte_coupe(texte, gauche + COL_TEXTE, pos, largeur_texte, BOUTON, self.p["texte"])
             pos += HAUTEUR_LIGNE
         self.fin_defilement(pos + 8)

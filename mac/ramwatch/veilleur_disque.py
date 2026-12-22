@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, time as heure_du_jour, timedelta
 from pathlib import Path
 
-from . import chemins, format as mise_en_forme, horloge, journal
+from . import chemins, format as mise_en_forme, horloge, journal, textes
 
 SEUIL_POURCENT = 10
 SEUIL_OCTETS = 20 << 30
@@ -105,11 +105,14 @@ def _date(quand: datetime) -> str:
     return quand.strftime(FORMAT_DATE)
 
 
-def taille(octets: int) -> str:
-    """« 410 Mo » sous le gigaoctet, « 1,8 Go » au-delà (Format.Taille de Windows ; format.py n'a que go)."""
+def taille(octets: int, code: str | None = None) -> str:
+    """« 410 Mo » sous le gigaoctet, « 1,8 Go » au-delà (Format.Taille de Windows ; format.py n'a que go).
+
+    Sans code, la langue affichée ; « fr » pour le journal.
+    """
     if octets < (1 << 30):
-        return f"{max(1, round(octets / 1048576))} Mo"
-    return mise_en_forme.go(octets)
+        return textes.dire(code, "FmtMo", max(1, round(octets / 1048576)))
+    return mise_en_forme.go(octets, code)
 
 
 # --- Lecture du disque (seule partie qui touche au système) -------------------------------------
@@ -172,7 +175,7 @@ def alerte_accueil(espaces: Sequence[Volume]) -> str | None:
     """Texte de la pastille d'alerte de l'Accueil pour le premier disque sous le seuil, sinon None."""
     for e in espaces:
         if sous_le_seuil(e.libre, e.total):
-            return f"{e.nom} presque plein · {taille(e.libre)} libres"
+            return textes.t("MacVeiPresquePlein", e.nom, taille(e.libre))
     return None
 
 
@@ -478,7 +481,7 @@ class VeilleurDisque:
             return
         fini, self._parcours = self._parcours, None
         if fini.abandonne:
-            journal.ecrire("Veilleur du disque", "", "parcours du dossier personnel trop long, abandonné pour aujourd'hui")
+            journal.ecrire("Veilleur du disque", "", textes.fr("JdMacParcoursLong"))
             self._prochain_essai = datetime.combine(maintenant.date() + timedelta(days=1), heure_du_jour.min)
             return
         date = _date(horloge.maintenant())

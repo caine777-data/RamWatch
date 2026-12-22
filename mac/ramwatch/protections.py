@@ -16,6 +16,7 @@ import plistlib
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
+from . import textes
 from .groupes import NOM_RAMWATCH, Groupe
 from .reglages import Reglages
 
@@ -89,16 +90,17 @@ def analyser(groupes: list[Groupe], reglages: Reglages, contexte: ContexteProtec
 
 
 def _raison(g: Groupe, reglages: Reglages, contexte: ContexteProtections, premier_plan: str, jeu_reconnu: bool) -> str | None:
+    # Toujours en français : la raison est écrite au journal (mise de côté), traduite à son affichage.
     if g.est_systeme or g.nom == NOM_RAMWATCH:
-        return "système"
+        return textes.fr("JdMacProtSysteme")
     if est_un_jeu(g):
-        return "jeu"
+        return textes.fr("JdProtJeu")
     if g.nom.casefold() == premier_plan:
-        return "plein écran" if contexte.plein_ecran else "au premier plan"
+        return textes.fr("JdProtPleinEcran" if contexte.plein_ecran else "JdProtPremierPlan")
     if any(pid in contexte.pids_sonores for pid in g.pids):
-        return "joue du son"
+        return textes.fr("JdProtSon")
     if reglages.est_jamais(g.nom):
-        return "liste « jamais »"
+        return textes.fr("JdProtJamais")
     if jeu_reconnu and est_lanceur(g):
-        return "lanceur d'un jeu en cours"
+        return textes.fr("JdProtLanceurJeu")
     return None

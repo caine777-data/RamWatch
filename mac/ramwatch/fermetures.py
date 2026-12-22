@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from . import format as fmt
-from . import historique, horloge, journal
+from . import historique, horloge, journal, textes
 from .groupes import Groupe
 from .reglages import Reglages
 
@@ -55,14 +55,17 @@ class SuiviFermetures:
     def demander(self, groupe: Groupe) -> None:
         """Clic sur Fermer : demande polie à l'appli, puis compte à rebours."""
         maintenant = horloge.maintenant()
-        self._etats[groupe.nom.casefold()] = EtatLigne(groupe, FERMETURE, "Fermeture… 10 s", maintenant)
+        attente = textes.t("PanFermeture", int(DELAI_FERMETURE.total_seconds()))
+        self._etats[groupe.nom.casefold()] = EtatLigne(groupe, FERMETURE, attente, maintenant)
         self._fermer(groupe)
 
     def forcer(self, groupe: Groupe) -> None:
         """Clic sur Forcer, après un refus : un éventuel travail non enregistré est perdu."""
         self._forcer(groupe)
-        journal.ecrire("Forcé", groupe.libelle, fmt.go(groupe.octets) + " libérés, fermeture forcée à la main")
-        self._terminer(groupe, "Forcé · " + fmt.go(groupe.octets) + " libérés")
+        # Deux valeurs séparées par « , » : textes_journal les reconnaît chacune.
+        detail = f"{textes.fr('JdLibere', fmt.go(groupe.octets, 'fr'))}, {textes.fr('JdForceMain')}"
+        journal.ecrire("Forcé", groupe.libelle, detail)
+        self._terminer(groupe, textes.t("MacPanForce", fmt.go(groupe.octets)))
 
     def avancer(self) -> bool:
         """Fait progresser les lignes (appelé deux fois par seconde) ; vrai si l'affichage change."""
@@ -78,20 +81,20 @@ class SuiviFermetures:
 
     def _suivre(self, e: EtatLigne, maintenant: datetime) -> bool:
         restant = DELAI_FERMETURE - (maintenant - e.depuis)
-        e.texte = f"Fermeture… {max(0, int(restant.total_seconds() + 0.999))} s"
+        e.texte = textes.t("PanFermeture", max(0, int(restant.total_seconds() + 0.999)))
         # Un contrôle par seconde suffit, sauf à l'échéance : le verdict ne doit pas attendre.
         if e.dernier_controle and maintenant - e.dernier_controle < CONTROLE and restant > timedelta(0):
             return True
         e.dernier_controle = maintenant
         if self._vivants(e.groupe) == 0:
-            journal.ecrire("Fermé", e.groupe.libelle, fmt.go(e.groupe.octets) + " libérés")
-            self._terminer(e.groupe, "Fermé · " + fmt.go(e.groupe.octets) + " libérés")
+            journal.ecrire("Fermé", e.groupe.libelle, textes.fr("JdLibere", fmt.go(e.groupe.octets, "fr")))
+            self._terminer(e.groupe, textes.t("PanFerme", fmt.go(e.groupe.octets)))
             return True
         if restant > timedelta(0):
             return True
         # macOS laisse l'appli refuser (feuille « Enregistrer ? ») : RamWatch n'insiste pas.
-        e.mode, e.texte = RESISTE, "Ne se ferme pas : un enregistrement en attente ?"
-        journal.ecrire("Résiste", e.groupe.libelle, "ne s'est pas fermé, Forcer reste possible dans le panneau")
+        e.mode, e.texte = RESISTE, textes.t("PanNeSeFermePas")
+        journal.ecrire("Résiste", e.groupe.libelle, textes.fr("JdMacResistePanneau"))
         return True
 
     def _terminer(self, groupe: Groupe, texte: str) -> None:

@@ -19,7 +19,7 @@ import os
 from datetime import timedelta
 
 from . import format as fmt
-from . import horloge, journal
+from . import horloge, journal, textes
 from .detecteurs import DetecteurEmballes
 from .fermetures import FERMETURE, FERME, RESISTE
 from .groupes import NOM_RAMWATCH, Groupe
@@ -125,19 +125,19 @@ class PageApplis(Page):
         if arbitre is not None:
             emballe = arbitre.duree_emballe(g.nom)
             if emballe >= DUREE_EMBALLEE_MENTION:
-                mentions.append("emballée " + fmt.duree(emballe))
+                mentions.append(textes.t("ApplEmballee", fmt.duree(emballe)))
                 alerte = True
             if arbitre.en_efficacite(g.nom):
-                mentions.append("en arrière-plan")
+                mentions.append(textes.t("MacApplisArrierePlan"))
         if self.d.reglages.est_jamais(g.nom):
-            mentions.append("jamais fermée")
+            mentions.append(textes.t("ApplJamaisFermee"))
         elif self.d.reglages.est_sacrifiable(g.nom):
-            mentions.append("sacrifiable")
+            mentions.append(textes.t("ApplSacrifiable"))
         return " · ".join(mentions[:2]), alerte
 
     def _pourcent(self, g: Groupe) -> str:
         pourcent = 100 * g.coeurs / self._nb_coeurs
-        return "0 %" if pourcent < 0.5 else f"{round(pourcent)} %"
+        return textes.t("FmtPourcent", 0 if pourcent < 0.5 else round(pourcent))
 
     # --- Dessin -------------------------------------------------------------------------------
 
@@ -145,9 +145,10 @@ class PageApplis(Page):
         self._relever()
         p = self.p
         gauche, large = x + MARGE, largeur - 2 * MARGE
-        apres_titre = self.titre_page(self.titre, gauche, y + 20)
+        apres_titre = self.titre_page(textes.t("MacApplisTitre"), gauche, y + 20)
         total = sum(g.octets for g in self._liste)
-        resume = f"{len(self._liste)} applis ouvertes · {fmt.go(total)} en tout"
+        cle = "MacApplisOuvertesUn" if len(self._liste) == 1 else "ApplOuvertes"
+        resume = textes.t(cle, len(self._liste), fmt.go(total))
         self.texte(resume, apres_titre, y + 26, COURANT, p["texte_second"])
 
         haut_actions = y + hauteur - MARGE - HAUTEUR_ACTIONS
@@ -169,11 +170,11 @@ class PageApplis(Page):
         x_memoire, x_processeur, x_inactivite, x_etat = self._colonnes(cx, cw)
 
         y_entete = cy + 12
-        self._en_tete("Appli", TRI_APPLI, cx + 16, y_entete, False)
-        self._en_tete("Mémoire", TRI_MEMOIRE, x_memoire, y_entete, True)
-        self._en_tete("Processeur", TRI_PROCESSEUR, x_processeur, y_entete, True)
-        self._en_tete("Inactivité", TRI_INACTIVITE, x_inactivite, y_entete, True)
-        self.texte("Ce que RamWatch en sait", x_etat, y_entete + 5, DETAIL, p["texte_second"])
+        self._en_tete(textes.t("ApplColAppli"), TRI_APPLI, cx + 16, y_entete, False)
+        self._en_tete(textes.t("ApplColMemoire"), TRI_MEMOIRE, x_memoire, y_entete, True)
+        self._en_tete(textes.t("ApplColProcesseur"), TRI_PROCESSEUR, x_processeur, y_entete, True)
+        self._en_tete(textes.t("ApplColInactivite"), TRI_INACTIVITE, x_inactivite, y_entete, True)
+        self.texte(textes.t("MacApplisEnSait"), x_etat, y_entete + 5, DETAIL, p["texte_second"])
         self.ligne(cx + 16, y_entete + 30, cx + cw - 16, y_entete + 30, p["nuit700"])
 
         # Les rangées défilent dans leur zone ; la molette et l'ascenseur sont ceux du socle.
@@ -188,7 +189,7 @@ class PageApplis(Page):
         self.fin_defilement(origine + len(self._liste) * HAUTEUR_RANGEE)
 
         if not self._liste:
-            self.hibou_vide(cx + cw / 2, y_liste + 8, "Aucune appli à montrer pour le moment.")
+            self.hibou_vide(cx + cw / 2, y_liste + 8, textes.t("MacApplisAucune"))
 
     def _en_tete(self, libelle: str, tri: str, x: float, y: float, a_droite: bool) -> None:
         p = self.p
@@ -220,7 +221,7 @@ class PageApplis(Page):
         chaud = g.coeurs >= DetecteurEmballes.SEUIL_COEURS
         self.texte_a_droite(self._pourcent(g), x_processeur, y_texte, COURANT,
                             p["ambre_texte"] if chaud else p["texte_second"], chiffres=True)
-        inactif = "actif" if g.inactivite.total_seconds() < 60 else fmt.duree(g.inactivite)
+        inactif = textes.t("FmtActif") if g.inactivite.total_seconds() < 60 else fmt.duree(g.inactivite)
         self.texte_a_droite(inactif, x_inactivite, y_texte, COURANT, p["texte_second"], chiffres=True)
         etat, alerte = self._mentions(g)
         self.texte_coupe(etat, x_etat, y_texte, max(0.0, x + largeur - x_etat - 4), COURANT,
@@ -234,8 +235,7 @@ class PageApplis(Page):
         self.carte(cx, cy, cw, ch)
         g = self._groupe_choisi()
         if g is None:
-            phrase = ("Choisissez une appli dans la liste pour agir sur elle." if self._choisie is None
-                      else "Cette appli n'est plus ouverte.")
+            phrase = textes.t("ApplChoisir" if self._choisie is None else "ApplPlusOuverte")
             if self._message is not None and self._message_alerte:
                 code = p["rouge_texte"]
             else:
@@ -253,8 +253,8 @@ class PageApplis(Page):
             detail = etat.texte
             code = p["ambre_texte"] if etat.mode == RESISTE else p["vert_texte"] if etat.mode == FERME else p["texte_second"]
         else:
-            detail = (f"{fmt.go(g.octets)} · {self._pourcent(g)} du processeur · {fmt.inactivite(g.inactivite)}"
-                      f" · {len(g.pids)} processus")
+            cle = "MacApplisDetailUn" if len(g.pids) == 1 else "ApplDetail"
+            detail = textes.t(cle, fmt.go(g.octets), self._pourcent(g), fmt.inactivite(g.inactivite), len(g.pids))
             code = p["texte_second"]
         self.texte_coupe(detail, cx + 16, cy + 40, cw - 32, COURANT, code)
         self._dessiner_boutons(cx, cy, cw, ch, g)
@@ -268,19 +268,19 @@ class PageApplis(Page):
 
         # Fermer d'abord ; « Forcer » ne remplace le bouton qu'après un refus de l'appli.
         if forcer:
-            x += self.bouton("fermer", "Forcer la fermeture", x, y, clic=lambda: self.d.forcer(g),
-                             infobulle="Un travail non enregistré serait perdu") + 8
+            x += self.bouton("fermer", textes.t("ApplForcer"), x, y, clic=lambda: self.d.forcer(g),
+                             infobulle=textes.t("MacApplisTravailPerdu")) + 8
         else:
-            x += self.bouton("fermer", "Fermer", x, y, actif=not en_cours, clic=lambda: self.d.fermer(g),
-                             infobulle="Demande poliment à l'appli de quitter") + 8
+            x += self.bouton("fermer", textes.t("ApplFermer"), x, y, actif=not en_cours, clic=lambda: self.d.fermer(g),
+                             infobulle=textes.t("MacApplisDemandeQuitter")) + 8
         sait_relancer = bool(g.bundle or g.chemin)
-        self.bouton("redemarrer", "Redémarrer", x, y, actif=not en_cours and sait_relancer, clic=lambda: self._redemarrer(g))
+        self.bouton("redemarrer", textes.t("ApplRedemarrer"), x, y, actif=not en_cours and sait_relancer, clic=lambda: self._redemarrer(g))
 
         # Listes, à droite : l'état se lit sur le bouton (« ✓ »), un clic l'inverse.
         jamais = self.d.reglages.est_jamais(g.nom)
         sacrifiable = self.d.reglages.est_sacrifiable(g.nom)
-        texte_sacrifiable = ("✓ " if sacrifiable else "") + "Sacrifiable"
-        texte_jamais = ("✓ " if jamais else "") + "Jamais fermer"
+        texte_sacrifiable = ("✓ " if sacrifiable else "") + textes.t("ApplSacrifiableBouton")
+        texte_jamais = ("✓ " if jamais else "") + textes.t("ApplJamaisFermer")
         droite = cx + cw - 16
         l_sacrifiable = self.largeur_texte(texte_sacrifiable, BOUTON) + 28
         l_jamais = self.largeur_texte(texte_jamais, BOUTON) + 28
@@ -293,21 +293,21 @@ class PageApplis(Page):
 
     def _redemarrer(self, g: Groupe) -> None:
         self.d.redemarrer(g)
-        self._annoncer(f"Redémarrage demandé : {g.libelle} se ferme, puis RamWatch le relance dans 10 s.")
+        self._annoncer(textes.t("MacApplisRedemarrage", g.libelle))
 
     def _basculer_jamais(self, g: Groupe, etait_jamais: bool) -> None:
         # Une appli n'est jamais dans les deux listes : ajouter_jamais retire déjà de « sacrifiable ».
         if etait_jamais:
             self.d.reglages.retirer_des_listes(g.nom)
-            journal.ecrire("Réglage", g.libelle, "retiré de la liste « jamais »")
+            journal.ecrire("Réglage", g.libelle, textes.fr("JdRetireJamais"))
         else:
             self.d.reglages.ajouter_jamais(g.nom)
-            journal.ecrire("Jamais", g.libelle, "ajouté à la liste « jamais »")
+            journal.ecrire("Jamais", g.libelle, textes.fr("JdAjouteJamais"))
 
     def _basculer_sacrifiable(self, g: Groupe, etait_sacrifiable: bool) -> None:
         if etait_sacrifiable:
             self.d.reglages.retirer_des_listes(g.nom)
-            journal.ecrire("Réglage", g.libelle, "retiré de la liste « sacrifiable »")
+            journal.ecrire("Réglage", g.libelle, textes.fr("JdRetireSacrifiable"))
         else:
             self.d.reglages.ajouter_sacrifiable(g.nom)
-            journal.ecrire("Autorisé", g.libelle, "ajouté à la liste « sacrifiable »")
+            journal.ecrire("Autorisé", g.libelle, textes.fr("JdAjouteSacrifiable"))

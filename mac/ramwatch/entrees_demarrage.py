@@ -27,7 +27,7 @@ from enum import Enum
 from pathlib import Path
 from xml.parsers.expat import ExpatError
 
-from . import demarrage, journal
+from . import demarrage, journal, textes
 from .suivi_demarrage import ProcessusDate, chemin_correspond, lire_processus_utilisateur, ouverture_de_session, paquet_app
 
 Executeur = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -56,12 +56,24 @@ RACINES_EDITEUR = {"com", "org", "fr", "io", "net", "de", "co", "app"}
 PROTECTION_RAMWATCH = "RamWatch mesure votre démarrage"
 PROTECTION_MACOS = "composant de macOS"
 PROTECTION_SECURITE = "pilote ou sécurité"
+# Les valeurs ci-dessus restent en français (le code les compare) ; ces clés les redisent à l'écran.
+_CLES_PROTECTION = {PROTECTION_RAMWATCH: "MacEntProtegeRamWatch", PROTECTION_MACOS: "MacEntProtegeMacos",
+                    PROTECTION_SECURITE: "EntProtegePilote"}
 
 
 class Source(Enum):
     AGENT_UTILISATEUR = "agent de votre session"
     AGENT_MACHINE = "agent installé pour tous les comptes"
     ELEMENT_OUVERTURE = "élément d'ouverture"
+
+    @property
+    def nom(self) -> str:
+        """L'origine dans la langue affichée."""
+        return textes.t(_CLES_SOURCE[self.name])
+
+
+_CLES_SOURCE = {"AGENT_UTILISATEUR": "MacEntAgentSession", "AGENT_MACHINE": "MacEntAgentMachine",
+                "ELEMENT_OUVERTURE": "MacEntElementOuverture"}
 
 
 @dataclass
@@ -76,6 +88,11 @@ class EntreeDemarrage:
     protection: str | None = None  # raison de ne pas y toucher (macOS, sécurité, RamWatch), ou None
     plist: Path | None = None      # le .plist de l'agent : lu, jamais modifié
     identifiant: str = ""          # identifiant du paquet d'un élément d'ouverture (vide pour un agent)
+
+    @property
+    def nom_protection(self) -> str:
+        """La raison de protéger dans la langue affichée, ou "" si l'entrée ne l'est pas."""
+        return textes.t(_CLES_PROTECTION[self.protection]) if self.protection else ""
 
     @property
     def modifiable(self) -> bool:
@@ -282,8 +299,8 @@ def basculer(entree: EntreeDemarrage, actif: bool, executeur: Executeur | None =
     verbe = "enable" if actif else "disable"
     resultat = lancer_commande(executeur, ["launchctl", verbe, f"gui/{_uid(uid)}/{entree.nom}"])
     if resultat is None or resultat.returncode != 0:
-        journal.ecrire("Démarrage", entree.libelle, "modification refusée par macOS")
+        journal.ecrire("Démarrage", entree.libelle, textes.fr("JdMacEntreeRefusee"))
         return False
     entree.actif = actif
-    journal.ecrire("Démarrage", entree.libelle, "remis au démarrage" if actif else "ne démarre plus avec la session")
+    journal.ecrire("Démarrage", entree.libelle, textes.fr("JdEntreeRemise" if actif else "JdMacEntreeRetiree"))
     return True

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import chemins, historique
+from . import chemins, historique, textes
 from . import format as fmt
 from .historique import PointHistorique
 from .recits import niveau_point
@@ -84,6 +84,7 @@ def avis_memoire(jours: list[Jour], appareil: str, achat: str) -> Avis | None:
     """« Assez de mémoire ? » sur les 30 derniers jours résumés ; None avant 7 jours de recul.
 
     appareil : « ce Mac » ou « ce PC » ; achat : « Au prochain Mac » ou « Au prochain achat ou ajout de mémoire ».
+    Les deux sont insérés tels quels dans la phrase : l'appelant les donne dans la langue affichée.
     """
     utiles = [j for j in jours if j.minutes >= MESURES_MIN_JOUR][-JOURS_CONSEIL:]
     if len(utiles) < JOURS_MIN_CONSEIL:
@@ -92,22 +93,19 @@ def avis_memoire(jours: list[Jour], appareil: str, achat: str) -> Avis | None:
     rouge_par_jour = sum(j.minutes_rouge for j in utiles) / n
     installee = utiles[-1].installee_octets
     besoin = max(j.besoin_octets for j in utiles)
-    installee_txt = f"{round(installee / GO)} Go"
-    debut = f"Sur les {n} derniers jours"
+    installee_txt = textes.t("FmtGo", round(installee / GO))
+    par_jour = fmt.duree(timedelta(minutes=round(rouge_par_jour)))
 
+    if rouge_par_jour == 0:
+        return Avis(textes.t("ResJamais", n, installee_txt), False)
     if rouge_par_jour < MANQUE_NEGLIGEABLE_MIN:
-        manque = ("la mémoire n'a jamais manqué" if rouge_par_jour == 0
-                  else f"la mémoire n'a manqué que {fmt.duree(timedelta(minutes=round(rouge_par_jour)))} par jour")
-        return Avis(f"{debut}, {manque}. {installee_txt} suffisent pour votre usage.", False)
+        return Avis(textes.t("ResManqueQue", n, par_jour, installee_txt), False)
 
-    manque = f"{debut}, {appareil} a manqué de mémoire {fmt.duree(timedelta(minutes=round(rouge_par_jour)))} par jour en moyenne."
     conseillee = taille_conseillee(besoin)
     if conseillee * GO <= installee:
         # Le besoin tient dans la mémoire installée : ce sont des pics, pas un manque de fond.
-        return Avis(f"{manque} Ce sont des pics courts : {installee_txt} suffisent, "
-                    "fermer l'appli la plus lourde au bon moment règle le problème.", False)
-    return Avis(f"{manque} Vos applis demandent jusqu'à {fmt.go(besoin)} pour {installee_txt} installés. "
-                f"{achat}, visez {conseillee} Go.", True)
+        return Avis(textes.t("ResPics", n, appareil, par_jour, installee_txt), False)
+    return Avis(textes.t("ResAchat", n, appareil, par_jour, fmt.go(besoin), installee_txt, achat, conseillee), True)
 
 
 # --- Fichier ----------------------------------------------------------------------------

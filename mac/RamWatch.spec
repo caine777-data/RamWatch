@@ -41,5 +41,7 @@ app = BUNDLE(
         "LSUIElement": True,
         "LSMinimumSystemVersion": "12.0",
         "NSHumanReadableCopyright": "© 2026 Icare & Dédale, tous droits réservés",
+        # Les langues de ramwatch/langues : macOS les liste alors pour l'appli (Réglages Système, Langue et région).
+        "CFBundleLocalizations": ["fr", "en", "de", "es", "it"],
     },
 )

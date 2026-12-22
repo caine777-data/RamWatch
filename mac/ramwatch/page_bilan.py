@@ -13,7 +13,7 @@ courbe) sont des fonctions pures de ce module, les récits de ralentissement vie
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from . import charte, historique, horloge, journal, recits
+from . import charte, historique, horloge, journal, recits, textes
 from . import format as fmt
 from .historique import GainHistorique, PointHistorique
 from .pages import COURANT, DETAIL, ECART, GRAND_CHIFFRE, MARGE, PETIT, Donnees, Page
@@ -108,8 +108,8 @@ class PageBilan(Page):
 
     def dessiner_page(self, x: float, y: float, largeur: float, hauteur: float) -> None:
         gauche, utile = x + MARGE, largeur - 2 * MARGE
-        apres_titre = self.titre_page(self.titre, gauche, y + 20)
-        self.texte("Les dernières 24 heures, mesurées sur ce Mac", apres_titre, y + 26, COURANT, self.p["texte_second"])
+        apres_titre = self.titre_page(textes.t("BilTitre"), gauche, y + 20)
+        self.texte(textes.t("MacBilSousTitre"), apres_titre, y + 26, COURANT, self.p["texte_second"])
 
         haut = y + HAUT_CARTES
         cy = self.debut_defilement(gauche, haut, utile, y + hauteur - MARGE - haut)
@@ -126,12 +126,12 @@ class PageBilan(Page):
         p = self.p
         largeur_texte = largeur - 32 - 18
         if not self._recits:
-            self.carte(x, y, largeur, 84, "Ce qui s'est passé")
-            self.texte("Aucun ralentissement sur ces 24 heures.", x + 16, y + 46, COURANT, p["texte_second"])
+            self.carte(x, y, largeur, 84, textes.t("BilPasse"))
+            self.texte(textes.t("BilAucunRalentissement"), x + 16, y + 46, COURANT, p["texte_second"])
             return 84
         hauteurs = [self.hauteur_paragraphe(texte, largeur_texte, COURANT) for _, texte in self._recits]
         hauteur = 46 + sum(hauteurs) + ECART * (len(hauteurs) - 1) + 16
-        self.carte(x, y, largeur, hauteur, "Ce qui s'est passé")
+        self.carte(x, y, largeur, hauteur, textes.t("BilPasse"))
         ty = y + 46
         for (niveau, texte), h in zip(self._recits, hauteurs, strict=True):
             # Pastille orange ou rouge : le pire niveau atteint pendant l'épisode.
@@ -148,13 +148,15 @@ class PageBilan(Page):
 
         un_tiers = (largeur - 2 * ECART) / 3
         # L'or est réservé aux gains durables (charte § 2).
-        self._chiffre(x, y, un_tiers, fmt.go(durable), p["or_texte"], "rendus durablement", "applis fermées")
+        self._chiffre(x, y, un_tiers, fmt.go(durable), p["or_texte"], textes.t("BilRendusDurablement"),
+                      textes.t("MacBilApplisFermees"))
         self._chiffre(x + un_tiers + ECART, y, un_tiers, str(pics), p["texte"],
-                      f"pics au-dessus de {SEUIL_PIC} %" if pics > 1 else f"pic au-dessus de {SEUIL_PIC} %",
-                      "la mémoire n'a pas saturé" if pics == 0 else "de pression mémoire")
+                      textes.t("BilPics" if pics > 1 else "BilPic", SEUIL_PIC),
+                      textes.t("BilPasSature" if pics == 0 else "MacBilDePression"))
         self._chiffre(x + 2 * (un_tiers + ECART), y, un_tiers,
                       "–" if plus_gros is None else fmt.go(plus_gros.plus_grosse_octets), p["texte"],
-                      "plus gros consommateur", "pas encore de mesure" if plus_gros is None else plus_gros.plus_grosse)
+                      textes.t("BilPlusGros"),
+                      textes.t("BilPasDeMesure") if plus_gros is None else plus_gros.plus_grosse)
 
     def _chiffre(self, x: float, y: float, largeur: float, valeur: str, code: int, libelle: str, detail: str) -> None:
         self.carte(x, y, largeur, HAUTEUR_CARTE)
@@ -164,18 +166,18 @@ class PageBilan(Page):
 
     def _dessiner_courbe(self, x: float, y: float, largeur: float, hauteur: float) -> None:
         p = self.p
-        self.carte(x, y, largeur, hauteur, "Pression mémoire sur 24 heures")
+        self.carte(x, y, largeur, hauteur, textes.t("MacBilCourbeTitre"))
         cadre = (x + 56, y + 52, max(1.0, largeur - 76), max(1.0, hauteur - 116))  # gauche, haut, largeur, hauteur
         gauche, haut, larg, h = cadre
 
         # Graduations : 0, 50 et 100 %, puis une heure repère toutes les 3 h.
         for pct in GRADUATIONS:
             self.ligne(gauche, self._y(cadre, pct), gauche + larg, self._y(cadre, pct), p["nuit700"])
-            self.texte_a_droite(f"{pct} %", gauche - 8, self._y(cadre, pct) - 8, PETIT, p["texte_second"])
+            self.texte_a_droite(textes.t("FmtPourcent", pct), gauche - 8, self._y(cadre, pct) - 8, PETIT, p["texte_second"])
         repere = self._debut.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
         while repere < self._fin:
             if repere.hour % PAS_HEURES_REPERES == 0:
-                self.texte(f"{repere.hour:02d} h", self._x(cadre, repere) - 10, haut + h + 6, PETIT, p["texte_second"])
+                self.texte(self._heure_repere(repere), self._x(cadre, repere) - 10, haut + h + 6, PETIT, p["texte_second"])
             repere += timedelta(hours=1)
 
         # Sur Mac, l'orange et le rouge viennent de la mémoire libre (seuils « RAM ») : la pression les
@@ -185,7 +187,7 @@ class PageBilan(Page):
             self.ligne(gauche, self._y(cadre, seuil), gauche + larg, self._y(cadre, seuil), code, 1, pointilles=True)
 
         if not self._points:
-            self.texte("Pas encore de mesure : la courbe se remplit au fil de la journée, une mesure par minute.",
+            self.texte(textes.t("BilAttente"),
                        gauche + 16, haut + h / 2 - 10, COURANT, p["texte_second"])
         else:
             # Du fond vers le devant : processeur, part libre, puis pression (la ligne qui compte).
@@ -198,6 +200,13 @@ class PageBilan(Page):
             self._dessiner_gains(cadre)
             self._nommer_pics(cadre)
         self._dessiner_legende(x + 56, y + hauteur - 30)
+
+    @staticmethod
+    def _heure_repere(repere: datetime) -> str:
+        """« 09 h » en français ; ailleurs l'heure comme la langue l'écrit (12 heures comprises)."""
+        if textes.langue() == textes.REFERENCE:
+            return textes.t("MacBilHeureRepere", f"{repere.hour:02d}")
+        return textes.heure(repere)
 
     def _x(self, cadre: tuple[float, float, float, float], quand: datetime) -> float:
         minutes = (quand - self._debut).total_seconds() / 60
@@ -242,7 +251,7 @@ class PageBilan(Page):
         plus_hauts = sorted(episodes(self._points), key=lambda pt: pt.commit, reverse=True)[:NB_PICS_NOMMES]
         for sommet in plus_hauts:
             nom = f"{sommet.plus_grosse} {fmt.go(sommet.plus_grosse_octets)}" if sommet.plus_grosse else ""
-            chaine = f"{sommet.commit} % · {nom}".rstrip(" ·")
+            chaine = f"{textes.t('FmtPourcent', sommet.commit)} · {nom}".rstrip(" ·")
             largeur = self.largeur_texte(chaine, PETIT)
             px = min(self._x(cadre, sommet.quand), cadre[0] + cadre[2] - largeur)
             for essai in range(3):
@@ -256,10 +265,10 @@ class PageBilan(Page):
     def _dessiner_legende(self, x: float, y: float) -> None:
         p = self.p
         for libelle, code, epaisseur, pointilles in (
-                ("Pression mémoire", charte.VERT_VEILLEUR, 2.2, False),
-                ("Mémoire libre", p["texte_second"], 2.2, False),
-                ("Processeur", p["texte_second"], 2.2, True)):
+                (textes.t("MacBilPression"), charte.VERT_VEILLEUR, 2.2, False),
+                (textes.t("MacBilMemoireLibre"), p["texte_second"], 2.2, False),
+                (textes.t("BilLegProcesseur"), p["texte_second"], 2.2, True)):
             self.ligne(x, y + 8, x + 16, y + 8, code, epaisseur, pointilles)
             x += 22 + self.texte(libelle, x + 22, y, DETAIL, p["texte_second"]) + 16
         self.remplir(x, y + 4, 8, 8, 4, charte.OR)
-        self.texte("gain durable", x + 14, y, DETAIL, p["texte_second"])
+        self.texte(textes.t("BilLegGainDurable"), x + 14, y, DETAIL, p["texte_second"])

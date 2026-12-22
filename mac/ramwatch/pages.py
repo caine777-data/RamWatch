@@ -113,6 +113,7 @@ class _Zone:
 class Page:
     """Une page de la grande fenêtre. Les sous-classes écrivent dessiner_page et actualiser."""
 
+    # Nom français de la page : il sert d'identifiant (appli, fenêtre). Le titre affiché vient de la table.
     titre = ""
 
     def __init__(self, donnees: Donnees) -> None:

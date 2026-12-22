@@ -24,6 +24,7 @@ from AppKit import (
 from Foundation import NSObject, NSTimer
 
 from . import VERSION, actions, demarrage, historique, horloge, journal, resume, sondes, suivi_demarrage, systeme, veilleur_disque
+from . import textes, textes_journal
 from . import format as fmt
 from .anticipation import Anticipation
 from .arbitre import Arbitre, Branchements
@@ -116,7 +117,7 @@ class Controleur(NSObject):
         # Résumer avant de purger : les jours qui vont quitter l'historique passent dans resume.csv.
         resume.mettre_a_jour(self.reglages.seuils, horloge.maintenant())
         historique.purger()
-        journal.ecrire("Démarrage", "RamWatch", f"version Mac {VERSION}")
+        journal.ecrire("Démarrage", "RamWatch", textes.fr("JdMacVersion", VERSION))
         self.proposer_lancement_session()
 
         self.item = NSStatusBar.systemStatusBar().statusItemWithLength_(LONGUEUR_ICONE)
@@ -144,7 +145,7 @@ class Controleur(NSObject):
             return
         try:
             demarrage.activer(executable)
-            journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion activée")
+            journal.ecrire("Démarrage", "RamWatch", textes.fr("JdMacConnexionActivee"))
         except OSError:
             log.exception("LaunchAgent impossible à écrire")
         self.reglages.noter_lancement_session_propose()
@@ -180,8 +181,8 @@ class Controleur(NSObject):
         niveau = self.etat.niveau(seuils)
         bouton = self.item.button()
         bouton.setImage_(anneau_barre(niveau, self.etat.pourcent_pression))
-        bouton.setToolTip_(f"Pression mémoire {self.etat.nom_pression}, {self.etat.libre_pourcent} % libre, "
-                           f"swap {fmt.go(self.etat.swap_utilise_octets)}")
+        bouton.setToolTip_(textes.t("MacBulleIcone", self.etat.nom_pression, self.etat.libre_pourcent,
+                                    fmt.go(self.etat.swap_utilise_octets)))
         self.panneau.mettre_a_jour(self.etat, plus_grosses(self.groupes), niveau)
         self.donnees.etat, self.donnees.niveau, self.donnees.groupes = self.etat, niveau, self.groupes
 
@@ -204,7 +205,7 @@ class Controleur(NSObject):
         self.reglages.definir_mode_auto(actif)
         if not actif:
             self.arbitre.desactiver()  # rend la vitesse aux applis, retire un avis en cours
-        journal.ecrire("Mode auto", "RamWatch", "activé" if actif else "désactivé")
+        journal.ecrire("Mode auto", "RamWatch", textes.fr("JdActive" if actif else "JdDesactive"))
 
     def applicationWillTerminate_(self, _notification):
         self.arbitre.desactiver()
@@ -228,50 +229,50 @@ class Controleur(NSObject):
     @objc.python_method
     def construire_menu(self) -> Menu:
         menu = Menu("RamWatch")
-        menu.element("Ouvrir RamWatch", lambda: self.montrer_page("Accueil"))
+        menu.element(textes.t("MacMenuOuvrir"), lambda: self.montrer_page("Accueil"))
         menu.separateur()
         if self.etat is not None:
             seuils = self.reglages.seuils
-            menu.element(f"Pression mémoire : {self.etat.nom_pression} · {self.etat.pourcent_pression} %")
-            menu.element(f"Mémoire libre : {self.etat.libre_pourcent} %")
-            menu.element(f"Swap utilisé : {fmt.go(self.etat.swap_utilise_octets)}")
+            menu.element(textes.t("MacMenuPression", self.etat.nom_pression, self.etat.pourcent_pression))
+            menu.element(textes.t("MacMenuLibre", self.etat.libre_pourcent))
+            menu.element(textes.t("MacMenuSwap", fmt.go(self.etat.swap_utilise_octets)))
             if self.etat.est_tendu(seuils):
                 menu.element(self.etat.cause(seuils))
             menu.separateur()
-            menu.element("Plus gros consommateurs")
+            menu.element(textes.t("PanneauConsommateurs"))
             for g in plus_grosses(self.groupes):
                 self.ajouter_appli(menu, g)
         menu.separateur()
-        menu.element("Ouvrir le panneau", lambda: self.panneau.montrer(self.item.button()))
-        menu.element("Mode automatique", self.basculer_mode_auto, coche=self.reglages.mode_auto)
+        menu.element(textes.t("MenuPanneau"), lambda: self.panneau.montrer(self.item.button()))
+        menu.element(textes.t("RglAuto"), self.basculer_mode_auto, coche=self.reglages.mode_auto)
         if self.reglages.mode_auto:
-            menu.element(f"Profil : {self.arbitre.profil}")
+            menu.element(textes.t("MacMenuProfil", textes_journal.nom_profil(self.arbitre.profil)))
             ralenties = self.arbitre.libelles_en_efficacite
             if ralenties:
-                menu.element("En arrière-plan : " + fmt.enumeration(ralenties, 3))
+                menu.element(textes.t("MacMenuArrierePlan", fmt.enumeration(ralenties, 3)))
         self.ajouter_de_cote(menu)
         self.ajouter_listes(menu)
-        menu.element("Bilan de la journée", lambda: self.montrer_page("Bilan"))
-        menu.element("Réglages", lambda: self.montrer_page("Réglages"))
-        menu.element("Ouvrir le journal", lambda: self.montrer_page("Journal"))
-        menu.element("Ouvrir à la connexion", self.basculer_lancement_session, coche=demarrage.est_actif(),
+        menu.element(textes.t("MenuBilanJour"), lambda: self.montrer_page("Bilan"))
+        menu.element(textes.t("MenuReglages"), lambda: self.montrer_page("Réglages"))
+        menu.element(textes.t("MacMenuJournal"), lambda: self.montrer_page("Journal"))
+        menu.element(textes.t("MacMenuConnexion"), self.basculer_lancement_session, coche=demarrage.est_actif(),
                      actif=demarrage.executable_appli() is not None)
         menu.separateur()
-        menu.element("À propos de RamWatch", montrer_a_propos)
-        menu.element("Quitter RamWatch", quitter)
+        menu.element(textes.t("MacMenuAPropos"), montrer_a_propos)
+        menu.element(textes.t("MacMenuQuitter"), quitter)
         return menu
 
     @objc.python_method
     def ajouter_appli(self, menu: Menu, g: Groupe) -> None:
         """Une appli : taille et inactivité, sous-menu Fermer, Forcer et listes."""
         sous = menu.sous_menu(f"{g.libelle} · {fmt.go(g.octets)} · {fmt.inactivite(g.inactivite)}")
-        sous.element(f"Fermer {g.libelle}", lambda: self.panneau.fermer(g))
-        sous.element("Forcer la fermeture", lambda: self.panneau.forcer(g))
-        sous.element(f"Redémarrer {g.libelle}", lambda: self.arbitre.redemarrer(g))
+        sous.element(textes.t("PanFermerAppli", g.libelle), lambda: self.panneau.fermer(g))
+        sous.element(textes.t("ApplForcer"), lambda: self.panneau.forcer(g))
+        sous.element(textes.t("MacMenuRedemarrer", g.libelle), lambda: self.arbitre.redemarrer(g))
         sous.separateur()
         r = self.reglages
-        sous.element("Ne jamais fermer", lambda: r.ajouter_jamais(g.nom), coche=r.est_jamais(g.nom))
-        sous.element("Fermer sans demander", lambda: r.ajouter_sacrifiable(g.nom), coche=r.est_sacrifiable(g.nom))
+        sous.element(textes.t("MacMenuJamais"), lambda: r.ajouter_jamais(g.nom), coche=r.est_jamais(g.nom))
+        sous.element(textes.t("RglSansDemander"), lambda: r.ajouter_sacrifiable(g.nom), coche=r.est_sacrifiable(g.nom))
 
     @objc.python_method
     def ajouter_de_cote(self, menu: Menu) -> None:
@@ -281,13 +282,13 @@ class Controleur(NSObject):
         """
         de_cote = self.de_cote.applis
         if de_cote:
-            menu.element(f"Reprendre ({_compte(len(de_cote))})", self.reprendre)
+            menu.element(textes.t("PrgReprendre", _compte(len(de_cote))), self.reprendre)
         else:
             nombre = len(self.de_cote.candidates(self.groupes))
-            menu.element(f"Mettre de côté ({_compte(nombre)})" if nombre else "Mettre de côté",
+            menu.element(textes.t("PrgMettreDeCoteN", _compte(nombre)) if nombre else textes.t("PrgMettreDeCote"),
                          self.mettre_de_cote, actif=nombre > 0)
         r = self.reglages
-        sous = menu.sous_menu("Applis à mettre de côté")
+        sous = menu.sous_menu(textes.t("MenuDeCote"))
         noms = {g.nom.casefold(): g.nom for g in plus_grosses(self.groupes, 8)}
         noms.update({n.casefold(): n for n in r.avant_de_jouer})
         for nom in sorted(noms.values(), key=str.casefold):
@@ -297,38 +298,38 @@ class Controleur(NSObject):
     def mettre_de_cote(self) -> None:
         fermees = self.de_cote.mettre_de_cote(self.groupes, A_LA_MAIN)
         if fermees:
-            self.avis.information("Mis de côté : " + ", ".join(fermees) + ". « Reprendre » les rouvrira.")
+            self.avis.information(textes.t("PrgMisDeCote", ", ".join(fermees)))
 
     @objc.python_method
     def reprendre(self) -> None:
-        relancees = self.de_cote.reprendre(self.groupes, "reprise")
+        relancees = self.de_cote.reprendre(self.groupes, textes.fr("JdMacReprise"))
         if relancees:
-            self.avis.information("Repris : " + ", ".join(relancees) + ".")
+            self.avis.information(textes.t("PrgRepris", ", ".join(relancees)))
 
     @objc.python_method
     def ajouter_listes(self, menu: Menu) -> None:
         """Listes « jamais » et « sacrifiable » : un clic sur un nom le retire."""
         r = self.reglages
-        for titre, noms in (("Jamais fermées", r.jamais), ("Fermées sans demander", r.sacrifiables)):
-            sous = menu.sous_menu(titre)
+        for cle_titre, noms in (("MacMenuListeJamais", r.jamais), ("MacMenuListeSansDemander", r.sacrifiables)):
+            sous = menu.sous_menu(textes.t(cle_titre))
             if not noms:
-                sous.element("Liste vide : clic droit sur une appli du panneau pour l'ajouter")
+                sous.element(textes.t("MacMenuListeVide"))
             for nom in noms:
-                sous.element(f"Retirer {nom}", lambda n=nom: r.retirer_des_listes(n))
+                sous.element(textes.t("MacMenuRetirer", nom), lambda n=nom: r.retirer_des_listes(n))
 
     @objc.python_method
     def basculer_lancement_session(self) -> None:
         executable = demarrage.executable_appli()
         if demarrage.est_actif():
             demarrage.desactiver()
-            journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion désactivée")
+            journal.ecrire("Démarrage", "RamWatch", textes.fr("JdMacConnexionDesactivee"))
         elif executable is not None:
             demarrage.activer(executable)
-            journal.ecrire("Démarrage", "RamWatch", "ouverture à la connexion activée")
+            journal.ecrire("Démarrage", "RamWatch", textes.fr("JdMacConnexionActivee"))
 
 
 def _compte(n: int) -> str:
-    return f"{n} applis" if n > 1 else f"{n} appli"
+    return textes.t("CotComptePlusieurs" if n > 1 else "CotCompteUne", n)
 
 
 # --- Assemblage du mode automatique -----------------------------------------------
@@ -381,7 +382,7 @@ def creer_fenetre(donnees: Donnees, annonce_diagnostic: Callable[[], str | None]
 def ouvrir_journal() -> None:
     chemin = journal.chemin()
     if not chemin.exists():
-        journal.ecrire("Journal", "RamWatch", "création du journal")
+        journal.ecrire("Journal", "RamWatch", textes.fr("JdCreationJournal"))
     NSWorkspace.sharedWorkspace().openFile_(str(chemin))
 
 
@@ -391,19 +392,19 @@ def montrer_a_propos() -> None:
     app = NSApplication.sharedApplication()
     app.activateIgnoringOtherApps_(True)
     credits = NSAttributedString.alloc().initWithString_(
-        "Veille sur la mémoire du Mac, prévient et ferme ce qui compte le moins.\n\n"
+        textes.t("MacAProposDescription") + "\n\n"
         "Studio Icare & Dédale\nicareetdedale.fr · icareetdedale.studio@gmail.com")
     app.orderFrontStandardAboutPanelWithOptions_({
         "ApplicationName": "RamWatch",
         "ApplicationVersion": VERSION,
         "Version": "",
         "Credits": credits,
-        "Copyright": "© 2026 Icare & Dédale, tous droits réservés",
+        "Copyright": textes.t("MacAProposDroits"),
     })
 
 
 def quitter() -> None:
-    journal.ecrire("Arrêt", "RamWatch", "quitté depuis le menu")
+    journal.ecrire("Arrêt", "RamWatch", textes.fr("JdMacQuitteMenu"))
     NSApplication.sharedApplication().terminate_(None)
 
 
@@ -422,15 +423,17 @@ def verifier() -> int:
     etat = lire_etat()
     lecteur, suivi = LecteurProcessus(), SuiviActivite()
     groupes = suivi.relever(lecteur.lire(), None)
-    print(f"RamWatch {VERSION} : pression {etat.nom_pression} ({etat.pourcent_pression} %), "
-          f"libre {etat.libre_pourcent} %, swap {fmt.go(etat.swap_utilise_octets)}, "
-          f"RAM {fmt.go(etat.ram_installee_octets)}, {len(groupes)} applis")
+    print(textes.t("MacVerifReleveN" if len(groupes) > 1 else "MacVerifReleveUn", VERSION, etat.nom_pression,
+                   etat.pourcent_pression, etat.libre_pourcent, fmt.go(etat.swap_utilise_octets),
+                   fmt.go(etat.ram_installee_octets), len(groupes)))
     for g in plus_grosses(groupes):
-        print(f"  {g.libelle} : {fmt.go(g.octets)}, {len(g.pids)} processus")
+        cle = "MacVerifAppliN" if len(g.pids) > 1 else "MacVerifAppliUn"
+        print("  " + textes.t(cle, g.libelle, fmt.go(g.octets), len(g.pids)))
     return 0 if etat.ram_installee_octets > 0 and groupes else 1
 
 
 def main() -> int:
+    textes.detecter()  # avant toute phrase affichée, celles de --verifier comprises
     if "--verifier" in sys.argv:
         return verifier()
     configurer_journal_technique()

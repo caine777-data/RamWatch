@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 
-from . import chemins, horloge, journal
+from . import chemins, horloge, journal, textes
 from .groupes import Groupe
 
 NB_DEMARRAGES = 30
@@ -153,8 +153,19 @@ def gain(d: DonneesDemarrage) -> GainDemarrage | None:
 
 
 def niveau_processeur(pourcent: float) -> str:
-    """Niveau lisible du processeur moyen pendant le démarrage."""
+    """Niveau du processeur moyen pendant le démarrage : « élevé », « moyen » ou « faible ».
+
+    Toujours en français, parce que la page compare cette valeur ; nom_niveau la redit à l'écran.
+    """
     return "élevé" if pourcent >= 8 else "moyen" if pourcent >= 2 else "faible"
+
+
+_CLES_NIVEAU = {"élevé": "SuiNiveauEleve", "moyen": "SuiNiveauMoyen", "faible": "SuiNiveauFaible"}
+
+
+def nom_niveau(niveau: str) -> str:
+    """Un niveau rendu par niveau_processeur, dans la langue affichée."""
+    return textes.t(_CLES_NIVEAU[niveau])
 
 
 # --- Lecture des processus (seule partie qui touche au système) -----------------------------
@@ -243,7 +254,7 @@ class SuiviDemarrage:
             self._donnees.demarrages.append(MesureDemarrage(self._ouverture, self._secondes))
             del self._donnees.demarrages[:-NB_DEMARRAGES]
             journal.ecrire("Démarrage", "macOS",
-                           "Mac pas encore calme après 10 min" if self._secondes < 0 else f"Mac utilisable en {self._secondes} s")
+                           textes.fr("JdMacPasCalme") if self._secondes < 0 else textes.fr("JdMacUtilisable", self._secondes))
             self._enregistrer()
 
     def _finir_couts(self, maintenant: datetime) -> None:

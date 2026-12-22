@@ -10,7 +10,7 @@ répond sur 30 jours ; elle ne compte dans la pastille que si elle recommande pl
 
 from datetime import datetime, timedelta
 
-from . import historique, horloge, resume
+from . import historique, horloge, resume, textes
 from .conseils import Conseil, conseils
 from .pages import COURANT, ECART, MARGE, TITRE_CARTE, Donnees, Page
 
@@ -43,20 +43,20 @@ class PageConseils(Page):
         self._prochain_calcul = maintenant + timedelta(seconds=RECALCUL_S)
         semaine, _gains = historique.lire(maintenant - timedelta(days=JOURS_HISTORIQUE))
         self._conseils = conseils(semaine, self.d.groupes or [])
-        self._avis = resume.avis_memoire(resume.lire(), "ce Mac", "Au prochain Mac")
+        self._avis = resume.avis_memoire(resume.lire(), textes.t("MacConCeMac"), textes.t("MacConProchainMac"))
         return False
 
     def dessiner_page(self, x: float, y: float, largeur: float, hauteur: float) -> None:
         gauche, utile = x + MARGE, largeur - 2 * MARGE
-        apres_titre = self.titre_page(self.titre, gauche, y + 20)
-        self.texte("Seulement ce qui est vrai sur ce Mac. RamWatch explique, il ne modifie rien.",
+        apres_titre = self.titre_page(textes.t("ConTitre"), gauche, y + 20)
+        self.texte(textes.t("MacConSousTitre"),
                    apres_titre, y + 26, COURANT, self.p["texte_second"])
 
         haut = y + 64
         visible_hauteur = max(0.0, y + hauteur - MARGE - haut)
         if not self._conseils and self._avis is None:
             self.hibou_vide(gauche + utile / 2, haut + visible_hauteur / 2 - 90,
-                            "Rien à signaler : ce Mac gère bien sa mémoire.")
+                            textes.t("MacConRienASignaler"))
             return
 
         # Zone qui défile : la carte est un peu plus étroite que la zone pour laisser place à l'ascenseur.
@@ -64,7 +64,7 @@ class PageConseils(Page):
         largeur_texte = utile - 32 - ECART
         a_afficher = list(self._conseils)
         if self._avis is not None:
-            a_afficher.insert(0, Conseil("Assez de mémoire ?", self._avis.texte))
+            a_afficher.insert(0, Conseil(textes.t("ConAssezMemoire"), self._avis.texte))
         for c in a_afficher:
             hauteur_carte = 44 + self.hauteur_paragraphe(c.texte, largeur_texte, COURANT) + 16
             self.carte(gauche, cy, utile - ECART, hauteur_carte)

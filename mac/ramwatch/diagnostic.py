@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import horloge
+from . import horloge, textes
 
 SEUIL_DISQUE = 90        # % d'occupation
 SEUIL_LIMITE = 80        # sous ce % de sa vitesse, le processeur est bridé
@@ -80,37 +80,34 @@ def appli(cause_: str, m: MesureInstant) -> str:
 
 def bref(cause_: str, appli_: str) -> str:
     """Version courte pour l'Accueil, qui n'a qu'une ligne : « disque saturé (Spotlight) »."""
-    par = f" ({appli_})" if appli_ else ""
+    # Chaque cas a sa phrase entière : la place de l'appli change d'une langue à l'autre.
     if cause_ == DISQUE:
-        return "disque saturé" + par
+        return textes.t("DiaBrefDisqueAppli", appli_) if appli_ else textes.t("DiaBrefDisque")
     if cause_ == PROCESSEUR:
-        return "processeur saturé" + par
+        return textes.t("DiaBrefProcesseurAppli", appli_) if appli_ else textes.t("DiaBrefProcesseur")
     if cause_ == BRIDE_SECTEUR:
-        return "processeur bridé, sans doute la chaleur"
+        return textes.t("DiaBrefChaleur")
     if cause_ == BRIDE_BATTERIE:
-        return "processeur bridé, économie d'énergie"
+        return textes.t("DiaBrefEnergie")
     if cause_ == CARTE:
-        return "carte graphique pleine" + par
+        return textes.t("DiaBrefCarteAppli", appli_) if appli_ else textes.t("DiaBrefCarte")
     return ""
+
+
+# Début des clés de phrase() : suivi de Est ou Etait, puis de Par quand une appli est nommée.
+_PHRASES_AVEC_APPLI = {DISQUE: "DiaDisque", PROCESSEUR: "DiaProcesseur", CARTE: "DiaCarte"}
+_PHRASES_SANS_APPLI = {BRIDE_SECTEUR: "DiaChaleur", BRIDE_BATTERIE: "DiaEnergie"}
 
 
 def phrase(cause_: str, appli_: str, present: bool) -> str:
     """« le disque était saturé, surtout par Spotlight » (passé, récits) ou « est saturé » (présent)."""
-    etre = "est" if present else "était"
-    par = f", surtout par {appli_}" if appli_ else ""
-    if cause_ == DISQUE:
-        return f"le disque {etre} saturé{par}"
-    if cause_ == PROCESSEUR:
-        return f"le processeur {etre} saturé{par}"
-    if cause_ == BRIDE_SECTEUR:
-        return f"le processeur {etre} bridé, sans doute par la chaleur"
-    if cause_ == BRIDE_BATTERIE:
-        return f"le processeur {etre} bridé, sans doute par l'économie d'énergie sur batterie"
-    if cause_ == CARTE:
-        verbe = "déborde" if present else "débordait"
-        origine = f", surtout à cause de {appli_}" if appli_ else ""
-        return f"la carte graphique {etre} pleine et {verbe} sur la mémoire ordinaire{origine}"
-    return ""
+    temps = "Est" if present else "Etait"
+    if cause_ in _PHRASES_SANS_APPLI:
+        return textes.t(_PHRASES_SANS_APPLI[cause_] + temps)
+    if cause_ not in _PHRASES_AVEC_APPLI:
+        return ""
+    cle = _PHRASES_AVEC_APPLI[cause_] + temps
+    return textes.t(cle + "Par", appli_) if appli_ else textes.t(cle)
 
 
 def _plus_frequent(valeurs: list[str]) -> str:
@@ -152,7 +149,7 @@ class SuiviCauses:
             return None
         if horloge.maintenant() - self._depuis < DUREE_MIN:
             return None
-        return f"Ce n'est pas la mémoire : {bref(self._cause, self._appli)}."
+        return textes.t("DiaPasLaMemoire", bref(self._cause, self._appli))
 
     def resumer_minute(self) -> MinuteDiagnostic:
         """Résume les relevés depuis l'appel précédent (une fois par minute) puis repart à zéro.

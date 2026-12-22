@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import diagnostic
+from . import diagnostic, textes, textes_journal
 from . import format as fmt
 from .historique import GainHistorique, PointHistorique
 from .seuils import ValeursSeuils
@@ -33,11 +33,12 @@ MARGE_JOURNAL = timedelta(minutes=2)      # une fermeture juste avant l'alerte (
 CROISSANCE_MIN = 500 * 1024 * 1024        # en dessous, « est passé de 2,0 à 2,3 Go » n'apprend rien
 NB_NOMS_MAX = 3
 
-# Actions du journal qui rendent de la mémoire, et ce qu'elles deviennent dans le récit.
+# Actions du journal qui rendent de la mémoire, et la clé de ce qu'elles deviennent dans le récit
+# (« fermé {0} » : le verbe et ses applis forment une clé, l'ordre des mots change selon la langue).
 # « De côté » et « Avant jeu » ne rendent pas de ligne G (pas de vérification après coup) :
 # leur appli est un compte (« 4 applis »), et le récit dit seulement qu'elles ont été mises de côté.
-VERBES_GAIN = {"Fermé": "fermé", "Forcé": "fermé de force", "Redémarré": "redémarré", "Libéré": "allégé",
-               "De côté": "mis de côté", "Avant jeu": "mis de côté"}
+VERBES_GAIN = {"Fermé": "MacRecFerme", "Forcé": "MacRecForce", "Redémarré": "MacRecRedemarre",
+               "Libéré": "MacRecAllege", "De côté": "MacRecCote", "Avant jeu": "MacRecCote"}
 # Une fermeture précédée de l'une de ces lignes vient de RamWatch ; sinon, de l'utilisateur.
 DECISIONS_RAMWATCH = ("Fermeture", "Forcé", "Redémarrage", "Libéré", "Avant jeu")
 
@@ -151,17 +152,20 @@ def _conclure(e: Episode, dedans: list[PointHistorique]) -> Episode:
 # --- Récit ------------------------------------------------------------------------------
 
 def _heure(quand: datetime) -> str:
-    return f"{quand.hour} h {quand.minute:02d}"
+    # L'anglais suit l'horloge du Mac (12 ou 24 heures) ; ailleurs la langue a sa forme (« 14 h 05 »).
+    if textes.langue() == "en":
+        return textes.heure(quand)
+    return textes.t("RecHeure", quand.hour, f"{quand.minute:02d}")
 
 
 def _debut(e: Episode) -> str:
     if e.en_cours:
-        return f"Depuis {_heure(e.debut)} ({fmt.duree(e.duree)})"
-    return f"De {_heure(e.debut)} à {_heure(e.fin + INTERVALLE)} ({fmt.duree(e.duree)})"
+        return textes.t("RecDepuis", _heure(e.debut), fmt.duree(e.duree))
+    return textes.t("RecDeA", _heure(e.debut), _heure(e.fin + INTERVALLE), fmt.duree(e.duree))
 
 
-def _phrase_moment(e: Episode, mesure: str) -> str:
-    return f"{_debut(e)}, la {mesure} est montée jusqu'à {e.pic.commit} %."
+def _phrase_moment(e: Episode) -> str:
+    return textes.t("MacRecMoment", _debut(e), e.pic.commit)
 
 
 def _phrase_appli(e: Episode, points: list[PointHistorique]) -> str:
@@ -172,9 +176,10 @@ def _phrase_appli(e: Episode, points: list[PointHistorique]) -> str:
     avant = [p for p in points if e.debut - AVANT_EPISODE <= p.quand <= e.pic.quand and p.plus_grosse == nom]
     depart = min((p.plus_grosse_octets for p in avant), default=e.pic.plus_grosse_octets)
     if e.pic.plus_grosse_octets - depart >= CROISSANCE_MIN:
-        return (f"{nom}, l'appli la plus lourde, est passé de {fmt.go(depart).removesuffix(' Go')} "
-                f"à {fmt.go(e.pic.plus_grosse_octets)}.")
-    return f"L'appli la plus lourde était {nom} ({fmt.go(e.pic.plus_grosse_octets)})."
+        # La taille de départ s'écrit sans unité : « est passé de 3,0 à 4,0 Go ».
+        nombre = f"{depart / fmt.GO:.1f}".replace(".", textes.t("MacFmtVirgule"))
+        return textes.t("RecAppliCroit", nom, nombre, fmt.go(e.pic.plus_grosse_octets))
+    return textes.t("RecAppliLourde", nom, fmt.go(e.pic.plus_grosse_octets))
 
 
 def _dans(e: Episode, quand: datetime, maintenant: datetime) -> bool:
@@ -186,7 +191,7 @@ def _phrase_actions(e: Episode, lignes: list[LigneJournal], gains: list[GainHist
                     mode_auto_actuel: bool, maintenant: datetime) -> str:
     """Ce qui a été fait pendant l'épisode, ou pourquoi rien ne l'a été."""
     pendant = [li for li in lignes if _dans(e, li.quand, maintenant)]
-    # Par verbe, dans l'ordre d'apparition : {"fermé": ["Teams", "Mail"], "redémarré": ["Chrome"]}.
+    # Par verbe, dans l'ordre d'apparition : {"MacRecFerme": ["Teams", "Mail"], "MacRecRedemarre": ["Chrome"]}.
     par_ramwatch: dict[str, list[str]] = {}
     a_la_main: dict[str, list[str]] = {}
     for li in pendant:
@@ -199,24 +204,24 @@ def _phrase_actions(e: Episode, lignes: list[LigneJournal], gains: list[GainHist
     rendus = sum(g.octets for g in gains if g.durable and _dans(e, g.quand, maintenant))
     phrases = []
     if par_ramwatch:
-        phrases.append("RamWatch a " + _verbes(par_ramwatch))
+        phrases.append(textes.t("MacRecRamWatchAFait", _verbes(par_ramwatch)))
     if a_la_main:
-        phrases.append("vous avez " + _verbes(a_la_main))
+        phrases.append(textes.t("RecVousAvez", _verbes(a_la_main)))
     if phrases:
-        texte = " et ".join(phrases)
+        texte = textes.t("RecEtPhrase", *phrases) if len(phrases) == 2 else phrases[0]
         texte = texte[0].upper() + texte[1:]
-        return f"{texte} : {fmt.go(rendus)} rendus." if rendus > 0 else f"{texte}."
+        return textes.t("RecPhraseRendus", texte, fmt.go(rendus)) if rendus > 0 else textes.t("RecPhraseFin", texte)
 
     refus = _refus(pendant)
     if refus:
         return refus
     if _etat_avant(lignes, e.debut, "Partie", "jeu détecté", "terminée"):
-        return "Rien n'a été fermé : une partie était en cours."
+        return textes.t("RecRienPartie")
     if not _mode_auto_pendant(lignes, e.debut, mode_auto_actuel):
-        return "Rien n'a été fermé : le mode automatique était coupé."
+        return textes.t("RecRienAutoCoupe")
     if e.en_cours:
         return ""
-    return "Tout est rentré dans l'ordre sans intervention."
+    return textes.t("RecRentreOrdre")
 
 
 def _decide_par_ramwatch(li: LigneJournal, pendant: list[LigneJournal]) -> bool:
@@ -232,18 +237,15 @@ def _decide_par_ramwatch(li: LigneJournal, pendant: list[LigneJournal]) -> bool:
 
 def _verbes(par_verbe: dict[str, list[str]]) -> str:
     """« fermé Teams et Mail puis redémarré Chrome » : un groupe par verbe, sans enchaîner les « et »."""
-    groupes = [f"{verbe} {_liste(noms)}" for verbe, noms in par_verbe.items()]
-    return groupes[0] if len(groupes) == 1 else ", ".join(groupes[:-1]) + " puis " + groupes[-1]
+    groupes = [textes.t(verbe, _liste(noms)) for verbe, noms in par_verbe.items()]
+    return groupes[0] if len(groupes) == 1 else textes.t("RecPuis", ", ".join(groupes[:-1]), groupes[-1])
 
 
 def _refus(pendant: list[LigneJournal]) -> str:
+    cles = {"Annulé": "RecAnnule", "Jamais": "RecGarde", "Sans réponse": "MacRecSansReponse"}
     for li in pendant:
-        if li.action == "Annulé":
-            return f"Vous avez annulé la fermeture de {li.appli}."
-        if li.action == "Jamais":
-            return f"Vous avez gardé {li.appli}, désormais jamais fermé."
-        if li.action == "Sans réponse":
-            return f"RamWatch a proposé de fermer {li.appli}, sans réponse."
+        if li.action in cles:
+            return textes.t(cles[li.action], textes_journal.nom_appli(li.appli))
     return ""
 
 
@@ -264,20 +266,21 @@ def _mode_auto_pendant(lignes: list[LigneJournal], quand: datetime, actuel: bool
 
 
 def _liste(noms: list[str]) -> str:
-    if len(noms) == 1:
-        return noms[0]
-    tete = noms[:NB_NOMS_MAX]
-    reste = len(noms) - len(tete)
-    if reste:
-        return ", ".join(tete) + f" et {reste} " + ("autres" if reste > 1 else "autre")
-    return ", ".join(tete[:-1]) + " et " + tete[-1]
+    """« A, B et C », ou « A, B, C et 2 autres » au-delà de NB_NOMS_MAX."""
+    # La colonne « appli » garde parfois un compte en français (« 4 applis ») : on le redit.
+    dits = [textes_journal.nom_appli(n) for n in noms]
+    if len(dits) == 1:
+        return dits[0]
+    if len(dits) > NB_NOMS_MAX:
+        return fmt.enumeration(dits, NB_NOMS_MAX)
+    return textes.t("FmtEt", ", ".join(dits[:-1]), dits[-1])
 
 
 def raconter(e: Episode, points: list[PointHistorique], lignes: list[LigneJournal],
              gains: list[GainHistorique], mode_auto_actuel: bool, maintenant: datetime) -> str:
     """Le récit complet d'un épisode, en deux à trois phrases."""
     if e.cause:
-        return f"{_debut(e)}, la mémoire allait bien : {diagnostic.phrase(e.cause, e.appli_cause, False)}."
-    morceaux = (_phrase_moment(e, "pression mémoire"), _phrase_appli(e, points),
+        return textes.t("RecMemoireBien", _debut(e), diagnostic.phrase(e.cause, e.appli_cause, False))
+    morceaux = (_phrase_moment(e), _phrase_appli(e, points),
                 _phrase_actions(e, lignes, gains, mode_auto_actuel, maintenant))
     return " ".join(m for m in morceaux if m)

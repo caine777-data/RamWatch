@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import NamedTuple
 from xml.parsers.expat import ExpatError
 
-from . import horloge
+from . import horloge, textes
 from .entrees_demarrage import (
     PREFIXE_APPLE,
     PREFIXES_SECURITE,
@@ -121,11 +121,11 @@ def _date_spotlight(texte: str) -> datetime:
 def depuis_quand(a: AppliInstallee, maintenant: datetime) -> str:
     """Texte de la colonne « Dernière ouverture »."""
     if a.derniere_ouverture == INCONNUE:
-        return "aucune ouverture relevée"
+        return textes.t("DorAucuneOuverture")
     jours = (maintenant - a.derniere_ouverture).days
     if jours >= 365:
-        return "il y a plus d'un an" if jours // 365 == 1 else f"il y a {jours // 365} ans"
-    return f"il y a {max(3, jours // 30)} mois"
+        return textes.t("DorPlusUnAn") if jours // 365 == 1 else textes.t("DorIlYaAns", jours // 365)
+    return textes.t("DorIlYaMois", max(3, jours // 30))
 
 
 # --- Lectures -------------------------------------------------------------------------------

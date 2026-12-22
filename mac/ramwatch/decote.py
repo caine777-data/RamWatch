@@ -16,7 +16,7 @@ import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-from . import chemins, journal
+from . import chemins, journal, textes
 from . import format as fmt
 from .groupes import Groupe
 from .protections import ContexteProtections, analyser, est_lanceur
@@ -76,10 +76,10 @@ class MiseDeCote:
             if not self._reglages.est_avant_de_jouer(g.nom) or est_lanceur(g):
                 continue
             if g.protection is not None:
-                journal.ecrire("Gardé", g.libelle, f"mise de côté : protégé ({g.protection})")
+                journal.ecrire("Gardé", g.libelle, textes.fr("JdGardeProtege", g.protection))
                 continue
             if not g.fermable_poliment or not self._fermer(g):
-                journal.ecrire("Non fermé", g.libelle, "mise de côté : pas une appli qu'on peut quitter")
+                journal.ecrire("Non fermé", g.libelle, textes.fr("JdMacDeCoteNonQuittable"))
                 continue
             fermees.append(g.libelle)
             total += g.octets
@@ -92,8 +92,9 @@ class MiseDeCote:
             self._origine = origine
         self._enregistrer()
         action = "Avant jeu" if origine == AVANT_JEU else "De côté"
-        journal.ecrire(action, f"{len(fermees)} " + ("applis" if len(fermees) > 1 else "appli"),
-                       fmt.go(total) + ", fermeture demandée : " + fmt.enumeration(fermees, 3))
+        compte = textes.fr("JaCotComptePlusieurs" if len(fermees) > 1 else "JaCotCompteUne", len(fermees))
+        journal.ecrire(action, compte,
+                       textes.fr("JdDeCoteFermees", fmt.go(total, "fr"), fmt.enumeration(fermees, 3, "fr")))
         return fermees
 
     def reprendre(self, groupes: list[Groupe], motif: str) -> list[str]:
@@ -108,7 +109,7 @@ class MiseDeCote:
                 relancees.append(a.Libelle)
                 journal.ecrire("Relancé", a.Libelle, motif)
             else:
-                journal.ecrire("Non relancé", a.Libelle, "macOS n'a pas pu l'ouvrir")
+                journal.ecrire("Non relancé", a.Libelle, textes.fr("JdMacNonOuvert"))
         self._applis.clear()
         self._origine = A_LA_MAIN
         self._enregistrer()
@@ -127,7 +128,8 @@ class MiseDeCote:
         except (OSError, ValueError, TypeError) as ex:
             # Fichier abîmé : on repart à vide plutôt que de bloquer RamWatch, et on le dit.
             self._applis, self._origine = [], A_LA_MAIN
-            journal.ecrire("Échec", "Mise de côté", f"{FICHIER} illisible ({type(ex).__name__}), liste oubliée")
+            journal.ecrire("Échec", textes.fr("JaMacMiseDeCote"),
+                           textes.fr("JdMacFichierOublie", FICHIER, type(ex).__name__))
 
     def _enregistrer(self) -> None:
         chemin = chemins.fichier(FICHIER)

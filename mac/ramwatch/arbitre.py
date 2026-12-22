@@ -21,12 +21,12 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from . import format as fmt
-from . import historique, horloge, journal
+from . import historique, horloge, journal, textes
 from .anticipation import Anticipation
 from .detecteurs import DetecteurEmballes, DetecteurFuites
 from .efficacite import ModeEfficacite
 from .groupes import NOM_RAMWATCH, Groupe
-from .niveaux import ORANGE, PRESSION_CRITIQUE, PRESSION_ELEVEE, EtatMemoire
+from .niveaux import ORANGE, PRESSION_CRITIQUE, PRESSION_ELEVEE, PRESSION_NORMALE, EtatMemoire
 from .pilotes import GestionPilotes
 from .protections import ContexteProtections, analyser, est_lanceur, est_un_jeu, jeu_en_cours
 from .reglages import Reglages
@@ -87,9 +87,22 @@ class _Verification:
     relancer: bool = False   # redémarrage après une fuite
 
 
+_CLES_ETAT = {PRESSION_NORMALE: "JdMacEtatNormale", PRESSION_ELEVEE: "JdMacEtatElevee",
+              PRESSION_CRITIQUE: "JdMacEtatCritique"}
+
+
+def _cle_etat(etat: EtatMemoire) -> str:
+    return _CLES_ETAT.get(etat.pression_noyau, "JdMacEtatInconnue")
+
+
 def texte_etat(etat: EtatMemoire) -> str:
-    """« Pression mémoire élevée (72 %) » : ce que les avis et le journal disent de la mémoire."""
-    return f"pression mémoire {etat.nom_pression} ({etat.pourcent_pression} %)"
+    """« Pression mémoire élevée (72 %) » : ce que les avis disent de la mémoire, dans la langue affichée."""
+    return textes.t(_cle_etat(etat), etat.pourcent_pression)
+
+
+def _etat_au_journal(etat: EtatMemoire) -> str:
+    """La même phrase pour journal.txt, qui reste en français."""
+    return textes.fr(_cle_etat(etat), etat.pourcent_pression)
 
 
 @dataclass
@@ -205,7 +218,7 @@ class Arbitre:
         maintenant = horloge.maintenant()
         if rapide and not self._anticipation_en_cours and (
                 self._prochain_journal_anticipation is None or maintenant >= self._prochain_journal_anticipation):
-            journal.ecrire("Anticipation", "Mémoire", "hausse rapide : " + texte_etat(etat))
+            journal.ecrire("Anticipation", textes.fr("JaMemoire"), textes.fr("JdMacHausseRapide", _etat_au_journal(etat)))
             self._prochain_journal_anticipation = maintenant + ANTICIPATION_JOURNAL
         self._anticipation_en_cours = rapide
 
@@ -218,11 +231,11 @@ class Arbitre:
         """Jeu : un jeu tourne. Création : une appli pilotée ou une grosse tâche travaille
         (on y reste 5 min après le dernier signe d'activité). Bureau : le reste."""
         maintenant = horloge.maintenant()
-        raison = self._pilotes.travailleur and f"{self._pilotes.travailleur} travaille"
-        if not raison:
+        travailleur = self._pilotes.travailleur
+        if not travailleur:
             lourde = next((g for g in groupes if self._grosse_tache_active(g)), None)
-            raison = lourde and f"{lourde.libelle} travaille"
-        if raison:
+            travailleur = lourde and lourde.libelle
+        if travailleur:
             self._derniere_creation = maintenant
         if self._jeu_en_cours:
             profil = PROFIL_JEU
@@ -233,9 +246,12 @@ class Arbitre:
         if profil == self.profil:
             return
         self.profil = profil
-        detail = {PROFIL_JEU: "un jeu est en cours",
-                  PROFIL_CREATION: (raison or "tâche lourde en cours") + " : elle est protégée",
-                  PROFIL_BUREAU: "retour au fonctionnement habituel"}[profil]
+        if profil == PROFIL_JEU:
+            detail = textes.fr("JdProfilJeu")
+        elif profil == PROFIL_BUREAU:
+            detail = textes.fr("JdProfilRetour")
+        else:
+            detail = textes.fr("JdProfilCreation", travailleur) if travailleur else textes.fr("JdProfilCreationSans")
         journal.ecrire("Profil", profil, detail)
 
     def _proteger_tout(self, groupes: list[Groupe]) -> None:
@@ -244,16 +260,16 @@ class Arbitre:
         self._pilotes.proteger(groupes)
         for g in groupes:
             if g.protection is None and self._grosse_tache_active(g):
-                g.protection = "tâche lourde en cours"
+                g.protection = textes.fr("JdProtTacheLourde")  # stocké : mise de côté l'écrit au journal
 
     def _preparer(self, lance: Groupe, groupes: list[Groupe]) -> None:
         """Une grosse tâche connue vient de démarrer : les pilotes au repos rendent leurs modèles
         avant le pic. Sur Mac, pas de dégonflage : c'est le seul levier sans rien fermer."""
         self._proteger_tout(groupes)
-        lance.protection = "vient de démarrer"
+        lance.protection = textes.fr("JdProtVientDeDemarrer")
         self._pilotes.liberer_au_repos(groupes)
-        journal.ecrire("Préparation", lance.libelle, "grosse tâche qui prend d'habitude "
-                       + fmt.go(self._anticipation.taille_attendue(lance.nom)) + " : modèles au repos libérés")
+        journal.ecrire("Préparation", lance.libelle,
+                       textes.fr("JdMacPreparation", fmt.go(self._anticipation.taille_attendue(lance.nom), "fr")))
 
     # --- Fermer ----------------------------------------------------------------------
 
@@ -301,7 +317,7 @@ class Arbitre:
         # Pendant une partie, un avis gênerait le jeu : seulement ce qui est déjà autorisé, sans préavis.
         if self._jeu_en_cours:
             if autorisee:
-                self._fermer(autorisee, etat, "pendant une partie, sans préavis")
+                self._fermer(autorisee, etat, textes.fr("JdCtxSansPreavis"))
             return
         if autorisee:
             self._montrer_preavis(autorisee, etat)
@@ -324,20 +340,19 @@ class Arbitre:
         def reponse(r: str) -> None:
             self._avis_en_cours = False
             if r == FERMER:
-                self._fermer(g, etat, "accepté")
+                self._fermer(g, etat, textes.fr("JdCtxAccepte"))
             elif r == TOUJOURS:
                 self._r.ajouter_sacrifiable(g.nom)
-                journal.ecrire("Autorisé", g.libelle, "ajouté à la liste « sacrifiable »")
-                self._fermer(g, etat, "accepté")
+                journal.ecrire("Autorisé", g.libelle, textes.fr("JdAjouteSacrifiable"))
+                self._fermer(g, etat, textes.fr("JdCtxAccepte"))
             elif r == JAMAIS:
                 self._r.ajouter_jamais(g.nom)
                 self._pause_avant_question()
-                journal.ecrire("Jamais", g.libelle, "ajouté à la liste « jamais »")
+                journal.ecrire("Jamais", g.libelle, textes.fr("JdAjouteJamais"))
             else:
                 self._oublier(g.nom)
                 self._pause_avant_question()
-                journal.ecrire("Sans réponse", g.libelle,
-                               f"rien n'est fermé, nouvelle demande dans {OUBLI_MIN} min au plus tôt")
+                journal.ecrire("Sans réponse", g.libelle, textes.fr("JdSansReponse", OUBLI_MIN))
 
         self._avis_en_cours = True
         self._b.avis.question(g, texte_etat(etat), reponse)
@@ -346,11 +361,11 @@ class Arbitre:
         def reponse(r: str) -> None:
             self._avis_en_cours = False
             if r == DELAI:
-                self._fermer(g, etat, "après préavis")
+                self._fermer(g, etat, textes.fr("JdCtxApresPreavis"))
                 return
             self._oublier(g.nom)
             self._pause_avant_question()
-            journal.ecrire("Annulé", g.libelle, "fermeture annulée")
+            journal.ecrire("Annulé", g.libelle, textes.fr("JdFermetureAnnulee"))
 
         self._avis_en_cours = True
         self._b.avis.preavis(g, texte_etat(etat), reponse)
@@ -358,14 +373,15 @@ class Arbitre:
     def _fermer(self, g: Groupe, etat: EtatMemoire, contexte: str) -> None:
         self._prochaine_fermeture = horloge.maintenant() + PAUSE_APRES_FERMETURE
         if self._b.fermer(g):
-            journal.ecrire("Fermeture", g.libelle, f"{fmt.go(g.octets)}, {texte_etat(etat)}, {contexte}")
+            journal.ecrire("Fermeture", g.libelle, f"{fmt.go(g.octets, 'fr')}, {_etat_au_journal(etat)}, {contexte}")
         elif est_lanceur(g):
             # Pas d'interface à qui demander de quitter : un lanceur ne contient pas de document.
             self._b.forcer(g)
-            journal.ecrire("Forcé", g.libelle, f"{fmt.go(g.octets)}, lanceur sans interface, {texte_etat(etat)}, {contexte}")
+            journal.ecrire("Forcé", g.libelle, f"{fmt.go(g.octets, 'fr')}, {textes.fr('JdMacLanceurSansInterface')}, "
+                                               f"{_etat_au_journal(etat)}, {contexte}")
         else:
             self._oublier(g.nom)
-            journal.ecrire("Non fermé", g.libelle, "macOS n'a pas transmis la demande de quitter")
+            journal.ecrire("Non fermé", g.libelle, textes.fr("JdMacDemandeNonTransmise"))
             return
         self._verifications.append(_Verification(g, horloge.maintenant() + VERIFICATION))
         if self._jeu_en_cours:
@@ -383,24 +399,24 @@ class Arbitre:
             if v.relancer:
                 self._terminer_redemarrage(g)
             elif self._b.compter_vivants(g) == 0:
-                journal.ecrire("Fermé", g.libelle, fmt.go(g.octets) + " libérés")
+                journal.ecrire("Fermé", g.libelle, textes.fr("JdLibere", fmt.go(g.octets, "fr")))
                 historique.gain("Fermeture", g.libelle, g.octets, True)
-                self._informer(f"{g.libelle} a été fermé : {fmt.go(g.octets)} libérés.")
+                self._informer(textes.t("ArbNotifFerme", g.libelle, fmt.go(g.octets)))
             elif est_lanceur(g):
                 # Le laisser ouvert faisait reproposer sa fermeture toutes les 30 min (Windows, 0.5.5).
                 self._b.forcer(g)
-                journal.ecrire("Forcé", g.libelle, fmt.go(g.octets) + " libérés, lanceur qui refusait de se fermer")
+                journal.ecrire("Forcé", g.libelle, textes.fr("JdLibereLanceur", fmt.go(g.octets, "fr")))
                 historique.gain("Fermeture", g.libelle, g.octets, True)
-                self._informer(f"{g.libelle} a été fermé : {fmt.go(g.octets)} libérés.")
+                self._informer(textes.t("ArbNotifFerme", g.libelle, fmt.go(g.octets)))
             else:
                 # macOS laisse l'appli refuser (feuille « Enregistrer ? ») : RamWatch n'insiste pas.
                 self._resistantes.add(g.nom.casefold())
-                journal.ecrire("Résiste", g.libelle, "ne s'est pas fermé, plus proposé jusqu'au prochain démarrage de RamWatch")
-                self._informer(f"{g.libelle} ne s'est pas fermé : il attend peut-être que vous enregistriez.")
+                journal.ecrire("Résiste", g.libelle, textes.fr("JdMacResiste"))
+                self._informer(textes.t("ArbNotifResiste", g.libelle))
 
     def _resumer_partie(self) -> None:
         if self._fermees_pendant_jeu:
-            self._b.avis.information("Pendant votre partie, RamWatch a fermé : " + ", ".join(self._fermees_pendant_jeu) + ".")
+            self._b.avis.information(textes.t("MacArbNotifPartie", ", ".join(self._fermees_pendant_jeu)))
             self._fermees_pendant_jeu.clear()
 
     # --- Fuites, tailles inhabituelles, emballements : proposer un redémarrage --------
@@ -418,20 +434,19 @@ class Arbitre:
         fuite = next((f for f in self._fuites.fuites(groupes) if not self._fuite_ignoree(f.groupe.nom)), None)
         if fuite:
             g = fuite.groupe
-            journal.ecrire("Fuite", g.libelle, f"+{fmt.go(fuite.croissance_octets)} en {fmt.duree(fuite.duree)}")
-            self._montrer_redemarrage(g, f"{g.libelle} grossit sans arrêt",
-                                      f"{g.libelle} a pris {fmt.go(fuite.croissance_octets)} en {fmt.duree(fuite.duree)} "
-                                      "sans jamais redescendre : c'est sans doute une fuite de mémoire. Le redémarrer rend "
-                                      "cette mémoire ; il pourra vous proposer d'enregistrer.")
+            journal.ecrire("Fuite", g.libelle, textes.fr("JdFuite", fmt.go(fuite.croissance_octets, "fr"),
+                                                         fmt.duree(fuite.duree, "fr")))
+            self._montrer_redemarrage(g, textes.t("AviFuiteTitre", g.libelle),
+                                      textes.t("AviFuiteTexte", g.libelle, fmt.go(fuite.croissance_octets),
+                                               fmt.duree(fuite.duree)))
             return
         for g, habituel in self._anticipation.inhabituelles(groupes):
             if self._fuite_ignoree(g.nom):
                 continue  # « Ignorer » vaut 24 h, fuite ou taille inhabituelle
-            journal.ecrire("Inhabituel", g.libelle, f"{fmt.go(g.octets)}, d'habitude {fmt.go(habituel)}")
-            self._montrer_redemarrage(g, f"{g.libelle} occupe plus que d'habitude",
-                                      f"{g.libelle} occupe {fmt.go(g.octets)}, alors qu'il tourne d'habitude autour de "
-                                      f"{fmt.go(habituel)} sur ce Mac. Le redémarrer rend la différence ; il pourra vous "
-                                      "proposer d'enregistrer.")
+            journal.ecrire("Inhabituel", g.libelle,
+                           textes.fr("JdInhabituel", fmt.go(g.octets, "fr"), fmt.go(habituel, "fr")))
+            self._montrer_redemarrage(g, textes.t("AviInhabTitre", g.libelle),
+                                      textes.t("MacAviInhabTexte", g.libelle, fmt.go(g.octets), fmt.go(habituel)))
             return
         # Un calcul voulu ressemble à un emballement : jamais un jeu, le système, une appli pilotée,
         # une grosse tâche connue ni la liste « jamais » (la redémarrer, c'est d'abord la fermer).
@@ -441,11 +456,9 @@ class Arbitre:
         if emballe is None:
             return
         duree = self._emballes.duree(emballe.nom)
-        journal.ecrire("Emballé", emballe.libelle, "un cœur entier occupé en arrière-plan depuis " + fmt.duree(duree))
-        self._montrer_redemarrage(emballe, f"{emballe.libelle} fait tourner le processeur",
-                                  f"{emballe.libelle} occupe un cœur entier du processeur depuis {fmt.duree(duree)}, en "
-                                  "arrière-plan. S'il ne calcule rien pour vous (rendu, encodage), il est sans doute bloqué : "
-                                  "le redémarrer le calme. Il pourra vous proposer d'enregistrer.")
+        journal.ecrire("Emballé", emballe.libelle, textes.fr("JdEmballe", fmt.duree(duree, "fr")))
+        self._montrer_redemarrage(emballe, textes.t("AviCoeurTitre", emballe.libelle),
+                                  textes.t("AviCoeurTexte", emballe.libelle, fmt.duree(duree)))
 
     def _montrer_redemarrage(self, g: Groupe, titre: str, texte: str) -> None:
         def reponse(r: str) -> None:
@@ -454,7 +467,7 @@ class Arbitre:
                 self.redemarrer(g)
                 return
             self._ignorer_fuite(g.nom)
-            journal.ecrire("Ignoré", g.libelle, f"pas redémarré, rappel dans {OUBLI_FUITE_H} h au plus tôt")
+            journal.ecrire("Ignoré", g.libelle, textes.fr("JdIgnore", OUBLI_FUITE_H))
 
         self._avis_en_cours = True
         self._b.avis.redemarrage(titre, texte, reponse)
@@ -463,10 +476,10 @@ class Arbitre:
         """Ferme poliment, vérifie 10 s plus tard, puis relance (aussi depuis un menu)."""
         if not (g.bundle or g.chemin) or not self._b.fermer(g):
             self._ignorer_fuite(g.nom)
-            journal.ecrire("Non redémarré", g.libelle, "pas une appli qu'on peut quitter")
-            self._b.avis.information(f"{g.libelle} ne peut pas être quitté par RamWatch : redémarrez-le vous-même.")
+            journal.ecrire("Non redémarré", g.libelle, textes.fr("JdMacPasQuittable"))
+            self._b.avis.information(textes.t("MacArbNonQuittable", g.libelle))
             return
-        journal.ecrire("Redémarrage", g.libelle, fmt.go(g.octets) + ", fermeture demandée")
+        journal.ecrire("Redémarrage", g.libelle, textes.fr("JdRedemarrageDemande", fmt.go(g.octets, "fr")))
         self._fuites.oublier(g.nom)
         self._emballes.oublier(g.nom)
         self._verifications.append(_Verification(g, horloge.maintenant() + VERIFICATION, relancer=True))
@@ -474,16 +487,16 @@ class Arbitre:
     def _terminer_redemarrage(self, g: Groupe) -> None:
         if self._b.compter_vivants(g) > 0:
             self._ignorer_fuite(g.nom)
-            journal.ecrire("Résiste", g.libelle, "ne s'est pas fermé, pas de relance")
-            self._b.avis.information(f"{g.libelle} ne s'est pas fermé : il attend peut-être que vous enregistriez.")
+            journal.ecrire("Résiste", g.libelle, textes.fr("JdResisteSansRelance"))
+            self._b.avis.information(textes.t("ArbNotifResiste", g.libelle))
             return
         if self._b.relancer(g.bundle or g.chemin):
-            journal.ecrire("Redémarré", g.libelle, fmt.go(g.octets) + " rendus")
+            journal.ecrire("Redémarré", g.libelle, textes.fr("JdRendus", fmt.go(g.octets, "fr")))
             historique.gain("Redémarrage", g.libelle, g.octets, True)
-            self._b.avis.information(f"{g.libelle} a été redémarré : {fmt.go(g.octets)} rendus.")
+            self._b.avis.information(textes.t("ArbNotifRedemarre", g.libelle, fmt.go(g.octets)))
         else:
-            journal.ecrire("Non relancé", g.libelle, "macOS n'a pas pu l'ouvrir")
-            self._b.avis.information(f"{g.libelle} est fermé mais n'a pas pu être relancé : rouvrez-le vous-même.")
+            journal.ecrire("Non relancé", g.libelle, textes.fr("JdMacNonOuvert"))
+            self._b.avis.information(textes.t("ArbNotifNonRelance", g.libelle))
 
     # --- Apprentissage : une appli fermée trois fois à la main ------------------------
 
@@ -498,7 +511,7 @@ class Arbitre:
             self._avis_en_cours = False
             if rep == AUTORISER:
                 r.ajouter_sacrifiable(g.nom)
-                journal.ecrire("Autorisé", g.libelle, f"ajouté à la liste « sacrifiable » après {total} fermetures à la main")
+                journal.ecrire("Autorisé", g.libelle, textes.fr("JdSacrifiableApres", total))
             elif rep == NON_MERCI:
                 r.refuser_proposition(g.nom)
 

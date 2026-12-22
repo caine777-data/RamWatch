@@ -14,7 +14,7 @@ Aucun NSView ici, tout passe par les aides de Page (pages.py).
 import os
 from datetime import timedelta
 
-from . import charte
+from . import charte, textes, textes_journal
 from . import format as fmt
 from .detecteurs import DetecteurEmballes
 from .groupes import NOM_RAMWATCH, Groupe
@@ -56,10 +56,10 @@ class PageProcesseur(Page):
         p = self.p
         gauche, large = x + MARGE, largeur - 2 * MARGE
         haut = y + 20
-        apres_titre = self.titre_page(self.titre, gauche, haut)
+        apres_titre = self.titre_page(textes.t("CpuTitre"), gauche, haut)
         if self.d.processeur is not None:
-            self.pastille(f"{self.d.processeur.total} % en ce moment", apres_titre, haut + 1, p["vert_texte"])
-        self.interrupteur("efficacite", "Mode efficacité", gauche + large, haut - 2,
+            self.pastille(textes.t("CpuEnCeMoment", self.d.processeur.total), apres_titre, haut + 1, p["vert_texte"])
+        self.interrupteur("efficacite", textes.t("CpuModeEfficacite"), gauche + large, haut - 2,
                           self.d.reglages.mode_efficacite, self._basculer_efficacite)
 
         self._dessiner_courbe(gauche, y + 64, large, HAUTEUR_COURBE)
@@ -76,8 +76,8 @@ class PageProcesseur(Page):
 
     def _dessiner_courbe(self, cx: float, cy: float, cw: float, ch: float) -> None:
         p = self.p
-        self.carte(cx, cy, cw, ch, "Les 10 dernières minutes")
-        self.texte_a_droite(f"{self._nb_coeurs} cœurs", cx + cw - 16, cy + 16, DETAIL, p["texte_second"])
+        self.carte(cx, cy, cw, ch, textes.t("CpuDixMinutes"))
+        self.texte_a_droite(textes.t("CpuCoeurs", self._nb_coeurs), cx + cw - 16, cy + 16, DETAIL, p["texte_second"])
 
         tx, ty = cx + 52, cy + 48
         tl, th = cw - 52 - 16, ch - 48 - 18
@@ -85,11 +85,11 @@ class PageProcesseur(Page):
         for pourcent in (0, 50, 100):
             yp = bas - th * pourcent / 100
             self.ligne(tx, yp, tx + tl, yp, p["nuit700"])
-            self.texte_a_droite(f"{pourcent} %", tx - 8, yp - 7, PETIT, p["texte_second"], chiffres=True)
+            self.texte_a_droite(textes.t("FmtPourcent", pourcent), tx - 8, yp - 7, PETIT, p["texte_second"], chiffres=True)
 
         recents = list(self.d.processeur.recents) if self.d.processeur is not None else []
         if len(recents) < 2:
-            self.texte("La courbe se remplit : un point toutes les 5 secondes.", tx + 16, ty + th / 4 - 8,
+            self.texte(textes.t("CpuCourbe"), tx + 16, ty + th / 4 - 8,
                        COURANT, p["texte_second"])  # entre deux lignes du quadrillage
             return
 
@@ -102,11 +102,11 @@ class PageProcesseur(Page):
 
     def _dessiner_calculs(self, cx: float, cy: float, cw: float, ch: float) -> None:
         p = self.p
-        self.carte(cx, cy, cw, ch, "Ce qui calcule")
+        self.carte(cx, cy, cw, ch, textes.t("CpuCalcule"))
         calculs = sorted((g for g in self._applis() if g.coeurs >= COEURS_VISIBLES), key=lambda g: g.coeurs, reverse=True)
         calculs = calculs[:NB_CALCULS]
         if not calculs:
-            self.texte("Rien ne calcule en ce moment, le hibou veille.", cx + 16, cy + 48, COURANT, p["texte_second"])
+            self.texte(textes.t("CpuRienNeCalcule"), cx + 16, cy + 48, COURANT, p["texte_second"])
             return
         y = cy + 46
         l_barre = 110
@@ -120,7 +120,7 @@ class PageProcesseur(Page):
             if rempli >= 2:
                 self.remplir(x_barre, y + 6, rempli, 8, 4, charte.AMBRE if emballe else charte.VERT_VEILLEUR)
             chiffre = "<1" if pourcent < 1 else str(round(pourcent))
-            self.texte_a_droite(f"{chiffre} %", cx + cw - 16, y, COURANT, p["ambre_texte"] if emballe else p["texte_second"],
+            self.texte_a_droite(textes.t("FmtPourcent", chiffre), cx + cw - 16, y, COURANT, p["ambre_texte"] if emballe else p["texte_second"],
                                 chiffres=True)
             y += 30
             if y > cy + ch - 30:
@@ -128,45 +128,43 @@ class PageProcesseur(Page):
 
     def _dessiner_efficacite(self, cx: float, cy: float, cw: float, ch: float) -> None:
         p = self.p
-        self.carte(cx, cy, cw, ch, "Mode efficacité")
+        self.carte(cx, cy, cw, ch, textes.t("CpuModeEfficacite"))
         x, y, largeur = cx + 16, cy + 44, cw - 32
         arbitre = self.d.arbitre
         ralenties = [g.libelle for g in self._applis() if arbitre is not None and arbitre.en_efficacite(g.nom)]
         if ralenties:
             pluriel = len(ralenties) > 1
-            self.texte(f"{len(ralenties)} applis en arrière-plan" if pluriel else "1 appli en arrière-plan",
+            self.texte(textes.t("JaApplisArrierePlan" if pluriel else "MacCpuArrierePlanUn", len(ralenties)),
                        x, y, TITRE_CARTE, p["texte"], gras=True)
-            debut = f"Pendant le profil {arbitre.profil} : " if arbitre.profil else ""
-            self.paragraphe(f"{debut}{fmt.enumeration(ralenties, NB_NOMS_ARRIERE_PLAN)}. "
-                            + ("Elles reprennent leur vitesse dès qu'elles servent." if pluriel
-                               else "Elle reprend sa vitesse dès qu'elle sert."), x, y + 30, largeur, COURANT, p["texte_second"])
+            liste = fmt.enumeration(ralenties, NB_NOMS_ARRIERE_PLAN)
+            qui = (textes.t("MacCpuListeProfil", textes_journal.nom_profil(arbitre.profil), liste) if arbitre.profil
+                   else f"{liste}.")
+            suite = textes.t("MacCpuReprennent" if pluriel else "MacCpuReprend")
+            self.paragraphe(f"{qui} {suite}", x, y + 30, largeur, COURANT, p["texte_second"])
             return
         reglages = self.d.reglages
         if not reglages.mode_efficacite:
-            explication = ("Coupé. Pendant un jeu ou une tâche lourde, RamWatch peut ranger les applis endormies "
-                           "en arrière-plan dans macOS pour laisser le processeur à ce qui travaille.")
+            explication = textes.t("MacCpuCoupe")
         elif not reglages.mode_auto:
-            explication = "En pause : il agit avec le mode automatique, coupé en ce moment."
+            explication = textes.t("CpuEnPause")
         else:
-            explication = ("Prêt. Pendant un jeu ou une tâche lourde, les applis inactives depuis 5 min passent "
-                           "en arrière-plan dans macOS ; elles reprennent leur vitesse dès qu'elles servent.")
+            explication = textes.t("MacCpuPret")
         self.paragraphe(explication, x, y, largeur, COURANT, p["texte_second"])
 
     def _dessiner_emballes(self, cx: float, cy: float, cw: float, ch: float) -> None:
         p = self.p
-        self.carte(cx, cy, cw, ch, "Applis emballées")
+        self.carte(cx, cy, cw, ch, textes.t("MacCpuEmballees"))
         emballes = sorted(((self._duree_emballe(g), g) for g in self._applis()
                            if self._duree_emballe(g) >= DUREE_EMBALLE_MIN), key=lambda t: t[0], reverse=True)
         if not emballes:
             minutes = int(DUREE_EMBALLE_MIN.total_seconds() // 60)
-            self.paragraphe(f"Aucune. Une appli qui occupe un cœur entier en arrière-plan pendant {minutes} min "
-                            "vous sera signalée, avec la possibilité de la redémarrer.",
+            self.paragraphe(textes.t("MacCpuAucune", minutes),
                             cx + 16, cy + 44, cw - 32, COURANT, p["texte_second"])
             return
         y = cy + 44
         for duree, g in emballes:
             self.texte_coupe(g.libelle, cx + 16, y, max(0.0, cw - 130), COURANT, p["texte"])
-            self.texte_a_droite("depuis " + fmt.duree(duree), cx + cw - 16, y, COURANT, p["ambre_texte"], chiffres=True)
+            self.texte_a_droite(textes.t("CpuDepuis", fmt.duree(duree)), cx + cw - 16, y, COURANT, p["ambre_texte"], chiffres=True)
             y += 26
             if y > cy + ch - 26:
                 break

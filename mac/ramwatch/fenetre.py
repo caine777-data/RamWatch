@@ -22,7 +22,7 @@ from AppKit import (
 )
 from Foundation import NSObject, NSTimer
 
-from . import charte
+from . import charte, textes
 from .dessin import couleur, ecrire, texte
 from .pages import Donnees, Page
 from .panneau import theme_clair
@@ -64,6 +64,12 @@ RUBRIQUES = [
     Rubrique("Réglages", "gearshape", "Réglages", en_bas=True),
     Rubrique("À propos", "info.circle", None, en_bas=True),
 ]
+# Le libellé français reste l'identifiant de la rubrique (et le nom de sa page) : seul l'affichage se traduit.
+CLES_RUBRIQUES = {
+    "Accueil": "MenuAccueil", "Applis": "MacNavApplis", "Processeur": "MenuProcesseur", "Démarrage": "MenuDemarrage",
+    "Disque": "MenuDisque", "Bilan": "MenuBilan", "Conseils": "MenuConseils", "Journal": "MenuJournal",
+    "Réglages": "MenuReglages", "À propos": "MenuAPropos",
+}
 
 
 def symbole(nom: str, code: int, taille: float = 15) -> NSImage | None:
@@ -145,10 +151,11 @@ class VueFenetre(NSView):
                 icone.drawInRect_fromRect_operation_fraction_respectFlipped_hints_(
                     NSMakeRect(x + 14 + (18 - taille.width) / 2, y + (HAUTEUR_RUBRIQUE - taille.height) / 2,
                                taille.width, taille.height), NSZeroRect, 2, 1.0, True, None)
-            ecrire(r.libelle, x + 42, y + 9, 120, 13, p["texte"] if active else p["texte_second"])
+            ecrire(textes.t(CLES_RUBRIQUES[r.libelle]), x + 42, y + 9, 120, 13, p["texte"] if active else p["texte_second"])
             if r.nouveau:  # comme la maquette : « nouveau » en Vert clair, à droite de la rubrique
-                l_nouveau = texte("nouveau", 11, 0).size().width
-                ecrire("nouveau", x + larg - 10 - l_nouveau, y + 11, l_nouveau + 2, 11, p["vert_texte"])
+                mention = textes.t("MacNavNouveau")
+                l_nouveau = texte(mention, 11, 0).size().width
+                ecrire(mention, x + larg - 10 - l_nouveau, y + 11, l_nouveau + 2, 11, p["vert_texte"])
             nb = h.nb_conseils() if r.page == "Conseils" else 0
             if nb:  # pastille de compteur : fond Or, texte Nuit 950
                 couleur(charte.OR).setFill()

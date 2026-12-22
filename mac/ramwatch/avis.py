@@ -23,7 +23,7 @@ from AppKit import (
 )
 from Foundation import NSMakeSize, NSTimer
 
-from . import arbitre, charte
+from . import arbitre, charte, textes
 from . import format as fmt
 from .dessin import ecrire, rectangle_arrondi, texte
 from .groupes import Groupe
@@ -203,34 +203,34 @@ class Avis:
         return theme_clair(self._r)
 
     def question(self, g: Groupe, etat_texte: str, rappel) -> FenetreAvis:
-        corps = (f"{g.libelle} est inactif depuis {fmt.duree(g.inactivite)} et occupe {fmt.go(g.octets)}. "
-                 f"{_phrase(etat_texte)}.")
-        return self._montrer(FenetreAvis(lambda s: "Libérer de la mémoire ?", corps, DELAI_QUESTION_S, arbitre.SANS_REPONSE,
-                                         [Choix("Fermer", arbitre.FERMER, True), Choix("Toujours autoriser", arbitre.TOUJOURS),
-                                          Choix("Jamais", arbitre.JAMAIS)], rappel, self._clair(), False))
+        corps = textes.t("MacAvisQuestionTexte", g.libelle, fmt.duree(g.inactivite), fmt.go(g.octets), _phrase(etat_texte))
+        return self._montrer(FenetreAvis(lambda s: textes.t("AviLiberer"), corps, DELAI_QUESTION_S, arbitre.SANS_REPONSE,
+                                         [Choix(textes.t("AviFermer"), arbitre.FERMER, True),
+                                          Choix(textes.t("AviToujours"), arbitre.TOUJOURS),
+                                          Choix(textes.t("AviJamais"), arbitre.JAMAIS)], rappel, self._clair(), False))
 
     def preavis(self, g: Groupe, etat_texte: str, rappel) -> FenetreAvis:
-        corps = (f"{_phrase(etat_texte)}. {g.libelle} est inactif depuis {fmt.duree(g.inactivite)} "
-                 "et pourra vous proposer d'enregistrer.")
+        corps = textes.t("MacAvisPreavisTexte", _phrase(etat_texte), g.libelle, fmt.duree(g.inactivite))
         libelle = g.libelle
-        return self._montrer(FenetreAvis(lambda s: f"Fermeture de {libelle} dans {s} s", corps, DELAI_PREAVIS_S,
-                                         arbitre.DELAI, [Choix("Annuler", arbitre.ANNULER, True)], rappel, self._clair(), True))
+        return self._montrer(FenetreAvis(lambda s: textes.t("AviPreavisTitre", libelle, s), corps, DELAI_PREAVIS_S,
+                                         arbitre.DELAI, [Choix(textes.t("AviAnnuler"), arbitre.ANNULER, True)], rappel, self._clair(), True))
 
     def redemarrage(self, titre: str, corps: str, rappel) -> FenetreAvis:
         return self._montrer(FenetreAvis(lambda s: titre, corps, DELAI_REDEMARRAGE_S, arbitre.SANS_REPONSE,
-                                         [Choix("Redémarrer", arbitre.REDEMARRER, True), Choix("Ignorer", arbitre.IGNORER)],
+                                         [Choix(textes.t("AviRedemarrer"), arbitre.REDEMARRER, True),
+                                          Choix(textes.t("AviIgnorer"), arbitre.IGNORER)],
                                          rappel, self._clair(), False))
 
     def proposition(self, g: Groupe, total: int, rappel) -> FenetreAvis:
-        corps = (f"Vous avez fermé {g.libelle} {total} fois à la main. "
-                 "Le mode automatique peut s'en charger quand la mémoire sature.")
-        return self._montrer(FenetreAvis(lambda s: f"Fermer {g.libelle} sans demander ?", corps, DELAI_QUESTION_S,
-                                         arbitre.SANS_REPONSE, [Choix("Autoriser", arbitre.AUTORISER, True),
-                                                                Choix("Non merci", arbitre.NON_MERCI)],
+        # total vaut au moins FERMETURES_AVANT_PROPOSITION (3) : pas de forme au singulier.
+        corps = textes.t("PanPropose", g.libelle, total)
+        return self._montrer(FenetreAvis(lambda s: textes.t("MacAvisPropositionTitre", g.libelle), corps, DELAI_QUESTION_S,
+                                         arbitre.SANS_REPONSE, [Choix(textes.t("PanAutoriser"), arbitre.AUTORISER, True),
+                                                                Choix(textes.t("PanNonMerci"), arbitre.NON_MERCI)],
                                          rappel, self._clair(), False))
 
     def information(self, corps: str) -> FenetreAvis:
-        return self._montrer(FenetreAvis(lambda s: "Information", corps, DELAI_INFORMATION_S, "", [], None, self._clair(), False))
+        return self._montrer(FenetreAvis(lambda s: textes.t("MacAvisInformation"), corps, DELAI_INFORMATION_S, "", [], None, self._clair(), False))
 
     def abandonner(self) -> None:
         if self._courant is not None:

@@ -21,6 +21,7 @@ Sur Mac, l'historique range la pression mémoire % dans « commit », le swap ut
 from dataclasses import dataclass
 
 from . import format as fmt
+from . import textes
 from .groupes import Groupe
 from .historique import PointHistorique
 
@@ -55,21 +56,13 @@ def _swap_tres_utilise(points: list[PointHistorique]) -> Conseil | None:
     if not pires:
         return None
     pire = max(pires, key=lambda p: p.commit_octets)
-    return Conseil(
-        "Le disque sert de mémoire",
-        f"Cette semaine, macOS a déplacé jusqu'à {fmt.go(pire.commit_octets)} de mémoire vers le disque, "
-        f"pour {fmt.go(pire.limite_octets)} de RAM installée. Le Mac ralentit dès qu'il doit les relire, "
-        "et ces écritures répétées usent le disque. Ouvrir moins d'applis gourmandes en même temps, ou "
-        "fermer celles que RamWatch signale, ramène le swap à un niveau normal.")
+    return Conseil(textes.t("MacConSwapTitre"),
+                   textes.t("MacConSwapTexte", fmt.go(pire.commit_octets), fmt.go(pire.limite_octets)))
 
 
 def _videur_de_memoire(groupes: list[Groupe]) -> Conseil | None:
     for g in groupes:
         cible = f"{g.nom} {g.bundle or ''} {g.chemin}".lower()
         if any(v.lower() in cible for v in VIDEURS_CONNUS):
-            return Conseil(
-                "Un outil qui vide la mémoire tourne",
-                f"{g.libelle} vide la mémoire des applis à intervalles fixes. macOS compresse et réutilise déjà la mémoire "
-                "inactive : la libérer de force fait remonter le chiffre « libre » une minute, puis les applis relisent le "
-                "disque et le Mac ralentit. Vous pouvez couper sa fonction de libération de la mémoire.")
+            return Conseil(textes.t("MacConVideurTitre"), textes.t("MacConVideurTexte", g.libelle))
     return None

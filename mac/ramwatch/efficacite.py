@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import chemins, horloge, journal
+from . import chemins, horloge, journal, textes
 from . import format as fmt
 from .groupes import Groupe
 from .protections import est_lanceur, est_un_jeu
@@ -80,10 +80,10 @@ class ModeEfficacite:
             self._noter()
         # Une ligne par revue au plus, et chaque appli n'y figure qu'une fois par profil.
         if len(nouveaux) == 1:
-            journal.ecrire("Efficacité", nouveaux[0], "mode efficacité pendant le profil " + profil)
+            journal.ecrire("Efficacité", nouveaux[0], textes.fr("JdEfficacitePendantProfil", profil))
         elif nouveaux:
-            journal.ecrire("Efficacité", f"{len(nouveaux)} applis en arrière-plan",
-                           f"mode efficacité pendant le profil {profil} ({fmt.enumeration(nouveaux, NB_NOMS_JOURNAL)})")
+            journal.ecrire("Efficacité", textes.fr("JaApplisArrierePlan", len(nouveaux)),
+                           textes.fr("JdEfficaciteListe", profil, fmt.enumeration(nouveaux, NB_NOMS_JOURNAL, "fr")))
 
     @staticmethod
     def _est_candidat(g: Groupe, premier_plan: str) -> bool:
@@ -117,7 +117,9 @@ class ModeEfficacite:
         self._annonces.clear()
         self._prochaine_revue = None
         self._noter()
-        journal.ecrire("Efficacité", f"{nb} " + ("applis" if nb > 1 else "appli"), "vitesse normale rendue, " + raison)
+        # La raison arrive déjà en français : textes_journal reconnaît la phrase entière à l'affichage.
+        compte = textes.fr("JaCotComptePlusieurs" if nb > 1 else "JaCotCompteUne", nb)
+        journal.ecrire("Efficacité", compte, "vitesse normale rendue, " + raison)
 
     # --- Filet de sécurité : un RamWatch arrêté de force ne laisse rien de ralenti -----------
 

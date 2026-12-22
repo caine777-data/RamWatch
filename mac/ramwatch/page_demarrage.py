@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 from AppKit import NSMakeRect, NSWorkspace, NSZeroRect
 
-from . import applis_dormantes, charte, entrees_demarrage, horloge, suivi_demarrage
+from . import applis_dormantes, charte, entrees_demarrage, horloge, suivi_demarrage, textes
 from .entrees_demarrage import EntreeDemarrage, Source
 from .pages import COURANT, DETAIL, ECART, GRAND_CHIFFRE, MARGE, PETIT, TITRE_CARTE, Donnees, EnFond, Page
 from .veilleur_disque import taille
@@ -26,7 +26,6 @@ RELECTURE_ENTREES_S = 30
 RELECTURE_DORMANTES_S = 10 * 60
 NB_BARRES = 10
 REGLAGES_OUVERTURE = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
-SOUS_TITRE = "Ce qui se lance avec votre session, et ce que cela vous coûte à chaque connexion."
 
 
 class _Ligne:
@@ -42,13 +41,14 @@ class _Ligne:
 def quand_lisible(date: datetime) -> str:
     """« ce matin à 8 h 12 », « hier à 18 h 03 », « le 12/12 à 9 h 40 » (comme QuandLisible de Windows)."""
     aujourdhui = horloge.maintenant().date()
-    heure = f"{date.hour} h {date.minute:02d}"
+    # Le français écrit « 8 h 12 » dans ces phrases ; les autres langues suivent l'horloge de textes.heure.
+    heure = f"{date.hour} h {date.minute:02d}" if textes.langue() == textes.REFERENCE else textes.heure(date)
     if date.date() == aujourdhui:
-        moment = "ce matin" if date.hour < 12 else "cet après-midi" if date.hour < 18 else "ce soir"
-        return f"{moment} à {heure}"
+        moment = "DemCeMatin" if date.hour < 12 else "DemCetApresMidi" if date.hour < 18 else "DemCeSoir"
+        return textes.t(moment, heure)
     if (aujourdhui - date.date()).days == 1:
-        return f"hier à {heure}"
-    return f"le {date:%d/%m} à {heure}"
+        return textes.t("DemHier", heure)
+    return textes.t("DemLeDate", textes.date_courte(date), heure)
 
 
 def _ouvrir(*arguments: str) -> None:
@@ -88,13 +88,13 @@ class PageDemarrage(Page):
         self._dormantes.demander()
         p = self.p
         gauche, large = x + MARGE, largeur - 2 * MARGE
-        self.titre_page(self.titre, gauche, y + 20)
-        self.texte(SOUS_TITRE, gauche, y + 52, DETAIL, p["texte_second"])
+        self.titre_page(textes.t("DemTitre"), gauche, y + 20)
+        self.texte(textes.t("MacDemSousTitre"), gauche, y + 52, DETAIL, p["texte_second"])
         haut = y + 80
         yc = self.debut_defilement(gauche, haut, large, y + hauteur - MARGE - haut)
         l_carte = large - 12   # place pour l'ascenseur
         if self._suivi is None:
-            self.texte("Le suivi du démarrage n'est pas encore prêt.", gauche, yc, COURANT, p["texte_second"])
+            self.texte(textes.t("MacDemPasPret"), gauche, yc, COURANT, p["texte_second"])
             self.fin_defilement(yc + 20)
             return
         yc = self._dernier(gauche, yc, l_carte) + ECART
@@ -112,29 +112,28 @@ class PageDemarrage(Page):
         p = self.p
         d = self._suivi.donnees
         dernier = d.demarrages[-1] if d.demarrages else None
-        titre = "Votre dernier démarrage"
+        titre = textes.t("DemDernierDemarrage")
         ch = 84 if dernier is None else 156
         self.carte(cx, cy, cw, ch, titre)
         if dernier is None:
-            attente = ("Mesure en cours : RamWatch attend que le processeur et le disque se calment."
-                       if self._suivi.mesure_en_cours else
-                       "Le premier relevé se fera à votre prochaine connexion, si RamWatch s'ouvre avec la session.")
+            attente = textes.t("MacDemMesureEnCours" if self._suivi.mesure_en_cours else "MacDemPremierReleve")
             self.paragraphe(attente, cx + 16, cy + 46, cw - 32, COURANT, p["texte_second"])
             return cy + ch
         self._sous_titre_carte(titre, quand_lisible(dernier.date), cx, cy)
         gx = cx + 16
-        chiffre = "plus de 10 min" if dernier.secondes < 0 else f"{dernier.secondes} s"
+        chiffre = textes.t("DemPlusDe10") if dernier.secondes < 0 else textes.t("DemSecondes", dernier.secondes)
         self.texte(chiffre, gx, cy + 42, GRAND_CHIFFRE, p["texte"], gras=True, chiffres=True)
-        self.texte("jusqu'à un Mac utilisable (processeur et disque au calme)", gx, cy + 78, DETAIL, p["texte_second"])
+        self.texte(textes.t("MacDemJusquaUtilisable"), gx, cy + 78, DETAIL, p["texte_second"])
         mesures = [m.secondes for m in d.demarrages if m.secondes >= 0][-NB_BARRES:]
         if len(mesures) >= 2:
-            self.texte(f"Moyenne des {len(mesures)} derniers : {round(sum(mesures) / len(mesures))} s", gx, cy + 100,
+            self.texte(textes.t("DemMoyenne", len(mesures), round(sum(mesures) / len(mesures))), gx, cy + 100,
                        DETAIL, p["texte_second"], chiffres=True)
         gain = suivi_demarrage.gain(d)
         if gain is not None:
-            montant = (f"{gain.secondes} s et " if gain.secondes > 0 else "") + f"{taille(gain.octets)} gagnés"
+            montant = (textes.t("DemGainSecondes", gain.secondes, taille(gain.octets)) if gain.secondes > 0
+                       else textes.t("DemGain", taille(gain.octets)))
             l_montant = self.texte(montant, gx, cy + 124, DETAIL, p["or_texte"], gras=True)
-            self.texte(f"depuis que {gain.libelle} ne démarre plus", gx + l_montant + 6, cy + 124, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemDepuisQue", gain.libelle), gx + l_montant + 6, cy + 124, DETAIL, p["texte_second"])
         self._barres(cx + cw - 16 - 250, cy + 46, 250, 64)
         return cy + ch
 
@@ -152,8 +151,8 @@ class PageDemarrage(Page):
             h = max(4, bh * s / maximum)
             couleur_barre = charte.VERT_VEILLEUR if i == len(valeurs) - 1 else p["nuit700"]
             self.remplir(x0 + pas * (NB_BARRES - len(valeurs) + i), by + bh - h, l_barre, h, 3, couleur_barre)
-        self.texte(f"il y a {len(valeurs)} démarrages", x0, by + bh + 6, PETIT, p["texte_second"])
-        self.texte_a_droite("le dernier", bx + bl, by + bh + 6, PETIT, p["texte_second"])
+        self.texte(textes.t("DemIlYaDemarrages", len(valeurs)), x0, by + bh + 6, PETIT, p["texte_second"])
+        self.texte_a_droite(textes.t("DemLeDernier"), bx + bl, by + bh + 6, PETIT, p["texte_second"])
 
     # --- Carte 2 : ce qui s'ouvre avec la session -----------------------------------------------
 
@@ -194,10 +193,8 @@ class PageDemarrage(Page):
     def _entrees_carte(self, cx: float, cy: float, cw: float) -> float:
         p = self.p
         lignes = self._lignes()
-        titre = "Ce qui s'ouvre avec votre session"
-        pied = ("Désactiver ne supprime rien : macOS ne lance plus l'agent à la connexion, l'appli reste là. "
-                "Réversible ici. Les éléments d'ouverture et les agents installés pour tous se règlent dans "
-                "Réglages Système > Général > Ouverture.")
+        titre = textes.t("MacDemOuvreSession")
+        pied = textes.t("MacDemPiedOuverture")
         h_pied = self.hauteur_paragraphe(pied, cw - 32, DETAIL)
         corps = 24 + len(lignes) * HAUTEUR_RANGEE if lignes else 30
         ch = 52 + corps + 12 + h_pied + 14
@@ -206,25 +203,26 @@ class PageDemarrage(Page):
         couts = bool(d.couts)
         total = sum(lg.octets for lg in lignes if lg.entree.actif and lg.octets > 0)
         if lignes:
-            mesure = f"mesurés {quand_lisible(d.date_couts)}" if couts else "mesurés maintenant"
-            self._sous_titre_carte(titre, f"{taille(total)} de mémoire au total, {mesure}", cx, cy)
-        bouton = "Réglages d'ouverture…"
+            mesure = (textes.t("MacDemMesuresLe", quand_lisible(d.date_couts)) if couts
+                      else textes.t("MacDemMesuresMaintenant"))
+            self._sous_titre_carte(titre, textes.t("MacDemTotal", taille(total), mesure), cx, cy)
+        bouton = textes.t("MacDemBoutonReglages")
         self.bouton("dem:reglages", bouton, cx + cw - 16 - (self.largeur_texte(bouton, 12.5) + 28), cy + 10,
                     clic=lambda: _ouvrir(REGLAGES_OUVERTURE))
 
         ry = cy + 52
         if not lignes:
-            vide = "Lecture en cours…" if not self._entrees.pret else "Rien ne s'ouvre avec votre session, à part RamWatch."
+            vide = textes.t("FaitsEnCours" if not self._entrees.pret else "MacDemRienNeSOuvre")
             self.texte(vide, cx + 16, ry, COURANT, p["texte_second"])
             ry += 30
         else:
             # Colonnes : appli, mémoire (à droite), processeur (jauge et niveau), état (à droite).
             x_appli, x_memoire = cx + 24, cx + cw * 0.58
             x_proc, x_etat = x_memoire + 16, cx + cw - 24
-            self.texte("Appli", x_appli, ry, DETAIL, p["texte_second"])
-            self.texte_a_droite("Mémoire", x_memoire, ry, DETAIL, p["texte_second"])
-            self.texte("Processeur (2 premières min)" if couts else "Processeur", x_proc, ry, DETAIL, p["texte_second"])
-            self.texte_a_droite("Au démarrage", x_etat, ry, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemColAppli"), x_appli, ry, DETAIL, p["texte_second"])
+            self.texte_a_droite(textes.t("DemColMemoire"), x_memoire, ry, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemProcesseurCouts" if couts else "DemProcesseur"), x_proc, ry, DETAIL, p["texte_second"])
+            self.texte_a_droite(textes.t("DemColDemarrage"), x_etat, ry, DETAIL, p["texte_second"])
             ry += 24
             for lg in lignes:
                 self._rangee(lg, cx, ry, cw, x_appli, x_memoire, x_proc, x_etat)
@@ -246,16 +244,16 @@ class PageDemarrage(Page):
         self.texte_a_droite(taille(lg.octets) if e.actif and lg.octets > 0 else "–", x_memoire, milieu, COURANT, encre,
                             chiffres=True)
         if not e.actif:
-            self.texte("ne démarre plus", x_proc, milieu + 1, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemNeDemarrePlus"), x_proc, milieu + 1, DETAIL, p["texte_second"])
         elif lg.processeur >= 0:
             niveau = suivi_demarrage.niveau_processeur(lg.processeur)
             self.remplir(x_proc, milieu + 6, 70, 6, 3, p["nuit700"])
             part = min(1.0, lg.processeur / 15.0)
             if part * 70 >= 2:
                 self.remplir(x_proc, milieu + 6, part * 70, 6, 3, charte.AMBRE if niveau == "élevé" else charte.VERT_VEILLEUR)
-            self.texte(niveau, x_proc + 78, milieu + 1, DETAIL, p["texte_second"])
+            self.texte(suivi_demarrage.nom_niveau(niveau), x_proc + 78, milieu + 1, DETAIL, p["texte_second"])
         else:
-            self.texte("au prochain démarrage", x_proc, milieu + 1, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemAuProchain"), x_proc, milieu + 1, DETAIL, p["texte_second"])
         self._etat(lg, x_etat, ry + 14)
 
     def _etat(self, lg: _Ligne, droite: float, y: float) -> None:
@@ -270,9 +268,9 @@ class PageDemarrage(Page):
             self.remplir(droite - 36, y, 36, 20, 10, fond)
             self.remplir(droite - 18 if e.actif else droite - 34, y + 2, 16, 16, 8, 0xFFFFFF)
             self.cliquable(ident, droite - 42, y - 6, 48, 32, lambda: self._basculer(lg),
-                           "Ne plus lancer à la connexion" if e.actif else "Lancer de nouveau à la connexion")
+                           textes.t("MacDemNePlusLancer" if e.actif else "MacDemRelancer"))
             return
-        libelle = "protégé" if e.protection else "Réglages"
+        libelle = textes.t("DemProtege" if e.protection else "MenuReglages")
         largeur = self.largeur_texte(libelle, PETIT) + 16
         x = droite - largeur
         if self.survol == ident and not e.protection:
@@ -283,17 +281,19 @@ class PageDemarrage(Page):
         if not e.protection:
             # Éléments d'ouverture et agents de la machine : seul macOS sait les couper, on y mène.
             self.cliquable(ident, x, y - 1, largeur, 22, lambda: _ouvrir(REGLAGES_OUVERTURE),
-                           "Ouvrir Réglages Système > Général > Ouverture")
+                           textes.t("MacDemOuvrirReglages"))
 
     @staticmethod
     def _sous_ligne(lg: _Ligne) -> str:
         e = lg.entree
         if lg.coupee is not None and not e.actif:
-            rendus = f", {taille(lg.coupee.octets)} rendus" if lg.coupee.octets > 0 else ""
-            return f"désactivé le {lg.coupee.date:%d/%m}{rendus}"
+            quand = textes.date_courte(lg.coupee.date)
+            if lg.coupee.octets > 0:
+                return textes.t("DemDesactiveRendus", quand, taille(lg.coupee.octets))
+            return textes.t("DemDesactiveLe", quand)
         if e.protection:
-            return e.protection
-        return e.source.value
+            return e.nom_protection
+        return e.source.nom
 
     def _basculer(self, lg: _Ligne) -> None:
         actif = not lg.entree.actif
@@ -310,9 +310,8 @@ class PageDemarrage(Page):
         p = self.p
         dormantes = self._dormantes.resultat
         n = len(dormantes)
-        titre = "Applis que vous n'ouvrez plus"
-        pied = ("« Montrer dans le Finder » sélectionne l'appli : glissez-la dans la corbeille si vous n'en voulez plus. "
-                "RamWatch ne supprime rien lui-même.")
+        titre = textes.t("DemDormantesTitre")
+        pied = textes.t("MacDemPiedDormantes")
         h_pied = self.hauteur_paragraphe(pied, cw - 32, DETAIL)
         suivi = self._suivi.donnees
         maintenant = horloge.maintenant()
@@ -320,29 +319,28 @@ class PageDemarrage(Page):
             # Avant 90 jours d'observation, RamWatch ne peut pas juger : il le dit, avec la date.
             depuis = suivi.temoin_depuis
             if applis_dormantes.observation_suffisante(maintenant, depuis):
-                vide = f"Aucune : vos applis ont toutes servi ces {applis_dormantes.JOURS} derniers jours."
+                vide = textes.t("DemAucuneDormante", applis_dormantes.JOURS)
             else:
                 fin = depuis + timedelta(days=applis_dormantes.JOURS)
-                vide = (f"RamWatch note les applis que vous ouvrez depuis le {depuis:%d/%m}. La liste apparaîtra "
-                        f"à partir du {fin:%d/%m/%Y}, pour ne jamais vous proposer une appli dont vous vous servez.")
+                vide = textes.t("MacDemObservation", textes.date_courte(depuis), textes.date_longue(fin))
             h_vide = self.hauteur_paragraphe(vide, cw - 32, COURANT)
             corps = h_vide + 8
         else:
             vide, corps = "", 24 + n * 40
         ch = 46 + corps + 12 + h_pied + 14
         self.carte(cx, cy, cw, ch, titre)
-        self._sous_titre_carte(titre, f"aucune ouverture depuis {applis_dormantes.JOURS} jours", cx, cy)
+        self._sous_titre_carte(titre, textes.t("DemDormantesSous", applis_dormantes.JOURS), cx, cy)
         ry = cy + 46
         if n == 0:
             self.paragraphe(vide, cx + 16, ry, cw - 32, COURANT, p["texte_second"])
             ry += corps
         else:
             x_nom, x_quand, x_taille = cx + 24, cx + cw * 0.40, cx + cw * 0.70
-            self.texte("Appli", x_nom, ry, DETAIL, p["texte_second"])
-            self.texte("Dernière ouverture", x_quand, ry, DETAIL, p["texte_second"])
-            self.texte_a_droite("Sur le disque", x_taille, ry, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemColAppli"), x_nom, ry, DETAIL, p["texte_second"])
+            self.texte(textes.t("DemColDerniere"), x_quand, ry, DETAIL, p["texte_second"])
+            self.texte_a_droite(textes.t("DemColDisque"), x_taille, ry, DETAIL, p["texte_second"])
             ry += 24
-            bouton = "Montrer dans le Finder"
+            bouton = textes.t("MacDemMontrerFinder")
             l_bouton = self.largeur_texte(bouton, 12.5) + 28
             for a in dormantes:
                 self.ligne(cx + 16, ry, cx + cw - 16, ry, p["nuit700"])

@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 
-from . import horloge, journal, veilleur_disque
+from . import horloge, journal, textes, veilleur_disque
 from .entrees_demarrage import Executeur, lancer_commande
 from .veilleur_disque import SF_DATALESS, taille
 
@@ -40,6 +40,8 @@ RACINES_OUTILS = (
     Path("/Library/Frameworks/Python.framework/Versions/Current/bin"),
 )
 PATH_MINIMAL = "/usr/bin:/bin:/usr/sbin:/sbin"
+# Seules catégories que RamWatch vide, donc seules à entrer au journal.
+_NOMS_AU_JOURNAL = {"corbeille": "JaMenCorbeille", "pip": "JaMenPip", "npm": "JaMenNpm"}
 
 
 class ActionMenage(Enum):
@@ -152,16 +154,16 @@ def mesurer(accueil: Path | None = None, executeur: Executeur | None = None, mai
     telechargements = accueil / "Downloads"
 
     liste = [
-        CategorieMenage("corbeille", "Corbeille", "Fichiers déjà supprimés, gardés au cas où.", "Vider…",
+        CategorieMenage("corbeille", textes.t("MenCorbeille"), textes.t("MenCorbeilleExpl"), textes.t("MenCorbeilleBouton"),
                         ActionMenage.RAMWATCH_VIDE, str(accueil / ".Trash"), taille_dossier(accueil / ".Trash")),
-        _categorie_outil("pip", "Cache de pip", "Paquets Python déjà installés ; retéléchargés si besoin.", "Vider avec pip",
+        _categorie_outil("pip", textes.t("MenPip"), textes.t("MenPipExpl"), textes.t("MenPipBouton"),
                          accueil / "Library" / "Caches" / "pip", python3),
-        _categorie_outil("npm", "Cache de npm", "Paquets JavaScript déjà installés ; retéléchargés si besoin.", "Vider avec npm",
+        _categorie_outil("npm", textes.t("MenNpm"), textes.t("MenNpmExpl"), textes.t("MenNpmBouton"),
                          accueil / ".npm" / "_cacache", npm),
-        CategorieMenage("macos", "Recommandations de macOS", "macOS les propose lui-même dans ses Réglages.", "Réglages…",
+        CategorieMenage("macos", textes.t("MacMenMacos"), textes.t("MacMenMacosExpl"), textes.t("MacMenMacosBouton"),
                         ActionMenage.REGLAGES, octets=None),
-        CategorieMenage("telechargements", f"Téléchargements de plus de {JOURS_TELECHARGEMENTS} jours",
-                        "À trier vous-même : RamWatch ne touche pas à vos fichiers.", "Montrer dans le Finder",
+        CategorieMenage("telechargements", textes.t("MenTelechargements", JOURS_TELECHARGEMENTS),
+                        textes.t("MacMenTelechargementsExpl"), textes.t("MacMenTelechargementsBouton"),
                         ActionMenage.MONTRER_DANS_FINDER, str(telechargements),
                         taille_dossier(telechargements, maintenant - timedelta(days=JOURS_TELECHARGEMENTS), lire_stat)),
     ]
@@ -203,7 +205,8 @@ def executer(c: CategorieMenage, executeur: Executeur | None = None,
         return OUTIL_MANQUANT
     if gain > 0:
         veilleur_disque.noter_recupere(c.id, gain)
-        journal.ecrire("Ménage du disque", c.nom, taille(gain) + " récupérés")
+        # c.nom est dans la langue affichée : le journal reprend le nom français d'après l'identifiant.
+        journal.ecrire("Ménage du disque", textes.fr(_NOMS_AU_JOURNAL[c.id]), textes.fr("JdMenage", taille(gain, "fr")))
     return gain
 
 

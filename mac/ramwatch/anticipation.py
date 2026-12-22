@@ -20,7 +20,7 @@ import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import chemins, horloge, journal
+from . import chemins, horloge, journal, textes
 from . import format as fmt
 from .groupes import Groupe
 
@@ -161,10 +161,9 @@ class Anticipation:
             if obs.maximum >= GROSSE_TACHE_OCTETS:
                 self._appris.grosses_taches[cle] = min(LANCEMENTS_MAX, n + 1)
                 self._appris.grosses_taches_octets[cle] = obs.maximum
-                detail = (f"lancement lourd ({fmt.go(obs.maximum)} en {OBSERVATION_MIN} min), "
-                          f"{min(n + 1, LANCEMENTS_POUR_APPRENDRE)} sur {LANCEMENTS_POUR_APPRENDRE}")
-                if n + 1 >= LANCEMENTS_POUR_APPRENDRE:
-                    detail += " : la place sera préparée à son prochain lancement"
+                modele = "JdAppLourdPret" if n + 1 >= LANCEMENTS_POUR_APPRENDRE else "JdAppLourd"
+                detail = textes.fr(modele, fmt.go(obs.maximum, "fr"), OBSERVATION_MIN,
+                                   min(n + 1, LANCEMENTS_POUR_APPRENDRE), LANCEMENTS_POUR_APPRENDRE)
                 journal.ecrire("Appris", g.libelle, detail)
             elif n > 0:
                 self._appris.grosses_taches[cle] = n - 1
