@@ -206,20 +206,25 @@ def test_un_releve_complet_passe_par_l_arbitre(appkit):
 @macos
 @pytest.mark.parametrize("forme", ["question", "preavis", "redemarrage", "information"])
 def test_les_avis_se_dessinent(appkit, tmp_path, forme):
+    from ramwatch import arbitre
+    from ramwatch import format as fmt
     from ramwatch.avis import Avis
+    from ramwatch.niveaux import PRESSION_ELEVEE, EtatMemoire
     from ramwatch.reglages import Reglages
     avis = Avis(Reglages({"Theme": "Sombre"}))
     g = groupe("Microsoft Teams", 1800)
     g.inactivite = timedelta(minutes=47)
     rappel = lambda r: None  # noqa: E731
+    # Les phrases passent par les tables, comme dans l'appli : écrites ici en français, elles cacheraient
+    # sur les images un texte resté sans traduction.
+    etat = arbitre.texte_etat(EtatMemoire(PRESSION_ELEVEE, 28, 3 * 1024 * MO, 4 * 1024 * MO, 16 * 1024 * MO))
     fenetre = {
-        "question": lambda: avis.question(g, "pression mémoire élevée (72 %)", rappel),
-        "preavis": lambda: avis.preavis(g, "pression mémoire élevée (72 %)", rappel),
+        "question": lambda: avis.question(g, etat, rappel),
+        "preavis": lambda: avis.preavis(g, etat, rappel),
         "redemarrage": lambda: avis.redemarrage(
-            "Microsoft Teams grossit sans arrêt", "Microsoft Teams a pris 0,8 Go en 2 h 00 sans jamais redescendre : "
-            "c'est sans doute une fuite de mémoire. Le redémarrer rend cette mémoire ; il pourra vous proposer "
-            "d'enregistrer.", rappel),
-        "information": lambda: avis.information("Microsoft Teams a été fermé : 1,8 Go libérés."),
+            textes.t("AviFuiteTitre", g.libelle),
+            textes.t("AviFuiteTexte", g.libelle, fmt.go(800 * MO), fmt.duree(timedelta(hours=2))), rappel),
+        "information": lambda: avis.information(textes.t("ArbNotifFerme", g.libelle, fmt.go(g.octets))),
     }[forme]()
     sortie = dossier_captures(tmp_path) / f"avis-{forme}.png"
     fenetre.capturer(str(sortie))
@@ -348,7 +353,7 @@ def test_les_pages_demarrage_et_disque_se_dessinent(appkit, tmp_path, theme):
     from ramwatch.entrees_demarrage import EntreeDemarrage, Source
     from ramwatch.menage_disque import ActionMenage, CategorieMenage
     from ramwatch.suivi_demarrage import CoutDemarrage, Desactivation, MesureDemarrage, SuiviDemarrage
-    from ramwatch.veilleur_disque import Croissance, DonneesDisque, EspaceDisque
+    from ramwatch.veilleur_disque import Croissance, DonneesDisque, EspaceDisque, taille
     go = 1024 * MO
     maintenant = datetime.now()
     fenetre = _fenetre_fictive(theme)
@@ -395,19 +400,19 @@ def test_les_pages_demarrage_et_disque_se_dessinent(appkit, tmp_path, theme):
                  Croissance("Library/Caches", 9 * go, 1200 * MO)],
         recupere_ce_mois=6 * go)
     categories = [
-        CategorieMenage("corbeille", "Corbeille", "Fichiers déjà supprimés, gardés au cas où.", "Vider…",
+        CategorieMenage("corbeille", textes.t("MenCorbeille"), textes.t("MenCorbeilleExpl"), textes.t("MenCorbeilleBouton"),
                         ActionMenage.RAMWATCH_VIDE, "~/.Trash", None),
-        CategorieMenage("pip", "Cache de pip", "Paquets Python déjà installés ; retéléchargés si besoin.", "Vider avec pip",
+        CategorieMenage("pip", textes.t("MenPip"), textes.t("MenPipExpl"), textes.t("MenPipBouton"),
                         ActionMenage.OUTIL_OFFICIEL, "", 2400 * MO, "/opt/homebrew/bin/python3"),
-        CategorieMenage("npm", "Cache de npm", "Paquets JavaScript déjà installés ; retéléchargés si besoin.", "",
+        CategorieMenage("npm", textes.t("MenNpm"), textes.t("MenNpmExpl"), "",
                         ActionMenage.AUCUNE, "", 1700 * MO, outil_introuvable="npm"),
-        CategorieMenage("macos", "Recommandations de macOS", "macOS les propose lui-même dans ses Réglages.", "Réglages…",
+        CategorieMenage("macos", textes.t("MacMenMacos"), textes.t("MacMenMacosExpl"), textes.t("MacMenMacosBouton"),
                         ActionMenage.REGLAGES, octets=None),
     ]
     page_disque = fenetre.pages["Disque"]
     page_disque._donnees_disque, page_disque._categories = _fige(disque), _fige(categories)
     page_disque._a_confirmer = "corbeille"   # la ligne dans son état de confirmation, comme la maquette
-    fenetre.donnees.alerte_disque = "Macintosh HD presque plein · 18 Go libres"
+    fenetre.donnees.alerte_disque = textes.t("MacVeiPresquePlein", "Macintosh HD", taille(18 * go))
 
     for nom in ("Démarrage", "Disque", "Accueil"):
         sortie = dossier_captures(tmp_path) / f"fenetre-09-{nom.lower().replace('é', 'e')}-{theme.lower()}.png"
